@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+sorted/
+demo_sorted/
+.organizer_cache.json
+credentials.json
+drive_token.json
+android/.gradle/
+android/app/build/
+android/build/
+*.apk

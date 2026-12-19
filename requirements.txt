@@ -1,0 +1,16 @@
+# CPU-only PyTorch (Windows). For other platforms / GPU builds see
+# https://pytorch.org/get-started/locally/ — then install the rest.
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+torch
+transformers
+Pillow
+PyYAML
+tqdm
+# OCR keyword boost + meme-caption position detection (GUI enables by default).
+rapidocr-onnxruntime
+# Few-shot head training/eval (train_fewshot.py).
+scikit-learn
+opencv-python
+google-api-python-client
+google-auth-oauthlib

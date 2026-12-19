@@ -1,0 +1,95 @@
+# Screenshot organizer configuration (v2 — tuned from a real 2,405-file run).
+# Tune prompts / keywords / thresholds here — no code changes needed.
+# Re-running after a threshold or keyword change reuses the cache
+# (raw CLIP scores + OCR text are cached; only the decision is recomputed).
+# Changing prompts, model, or softmax_temperature invalidates the cache.
+
+model: openai/clip-vit-base-patch32
+# Divides CLIP logits before softmax. Raw CLIP logits (~100x cosine) make
+# probabilities saturate near 0/1, so confidence was meaningless. T=3 was
+# calibrated on a real run: median confidence ~0.43, ~23% go to _Review.
+softmax_temperature: 3.0
+
+# Minimum top-category probability to auto-sort (below -> _Review)
+review_threshold: 0.32
+# Minimum gap between top-1 and top-2 categories (below -> _Review)
+review_margin: 0.05
+# Probability bonus per OCR keyword group hit, capped
+ocr_bonus_per_hit: 0.05
+ocr_bonus_cap: 0.15
+# Extra Memes bonus when OCR finds large caption text at top AND bottom
+# of the image (classic image-macro format), or at only one edge.
+meme_caption_bonus: 0.20
+meme_single_caption_bonus: 0.08
+
+image_extensions:
+  - .png
+  - .jpg
+  - .jpeg
+  - .webp
+  - .bmp
+  - .gif
+
+categories:
+  Duolingo:
+    folder: Duolingo
+    # Specific Duolingo UI only — generic "language learning" prompts
+    # misfired on a Facebook Filipino-class group page (0.81 confidence!).
+    prompts:
+      - "a screenshot of the Duolingo app interface with the green owl mascot"
+      - "a Duolingo phone screen showing a lesson path with circular nodes"
+      - "a Duolingo exercise screen with a streak flame and hearts"
+      - "the Duolingo language app with its cartoon owl character"
+    ocr_keywords:
+      - duolingo
+      - streak
+      - lingot
+      - "daily quest"
+      - "super duolingo"
+
+  Anime:
+    folder: Anime
+    # Prompts stress that the anime art fills the whole image, so app
+    # screenshots with a small anime avatar/thumbnail land in Others.
+    prompts:
+      - "a full-screen anime illustration filling the whole image"
+      - "one anime character artwork, Japanese animation style drawing"
+      - "an anime movie frame with animated characters"
+    ocr_keywords: []
+
+  "Mobile Legends":
+    folder: "Mobile Legends"
+    prompts:
+      - "Mobile Legends Bang Bang gameplay with a MOBA minimap in the corner"
+      - "a Mobile Legends victory screen with MVP and hero stats"
+      - "a Mobile Legends hero selection or loading screen"
+      - "top-down mobile MOBA battle with ability buttons"
+    ocr_keywords:
+      - mobile legends
+      - moonton
+      - "first blood"
+      - turret
+      - savage
+
+  Memes:
+    folder: Memes
+    # Caption-format prompts: CLIP underweights the text when an anime
+    # character dominates, so describe the macro format explicitly.
+    prompts:
+      - "an image macro meme with large bold white caption text at the top and bottom over a picture"
+      - "a funny internet meme with a caption written across the image"
+      - "a reaction meme image with big text overlaid on a character"
+      - "humorous meme picture with Impact font text"
+    ocr_keywords: []
+
+  Others:
+    folder: Others
+    # Enumerates common app-screenshot types seen in real runs, so app
+    # UIs (even with anime avatars inside) beat the content categories.
+    prompts:
+      - "a screenshot of a mobile app interface with menus, buttons and text"
+      - "a YouTube Studio or social media analytics page on a phone"
+      - "a Facebook group page or social media feed on a phone"
+      - "a phone screenshot of a browser page, settings menu or chat conversation"
+      - "a mobile app screen that only has a small profile picture"
+    ocr_keywords: []

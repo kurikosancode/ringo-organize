@@ -1,0 +1,145 @@
+# Screenshot organizer configuration (v3 — 9 categories + few-shot ready).
+# Tune prompts / keywords / thresholds here — no code changes needed.
+# Changing prompts, model, or softmax_temperature invalidates the CLIP
+# score cache; the separate embedding cache (embeddings.py) stays valid.
+
+model: openai/clip-vit-base-patch32
+# Divides CLIP logits before softmax (calibrated on a real run; see PLAN.md).
+softmax_temperature: 3.0
+
+# Minimum top-category probability to auto-sort (below -> _Review)
+review_threshold: 0.32
+# Minimum gap between top-1 and top-2 categories (below -> _Review)
+review_margin: 0.05
+# Probability bonus per OCR keyword group hit, capped
+ocr_bonus_per_hit: 0.05
+ocr_bonus_cap: 0.15
+# Extra Memes bonus when OCR finds large caption text at top AND bottom
+# of the image (classic image-macro format), or at only one edge.
+meme_caption_bonus: 0.20
+meme_single_caption_bonus: 0.08
+
+image_extensions:
+  - .png
+  - .jpg
+  - .jpeg
+  - .webp
+  - .bmp
+  - .gif
+
+# Precedence rules (v5):
+# - UI-wins: if app UI/chrome is VISIBLE (TikTok/YouTube/FB frame, buttons,
+#   bottom nav) -> that app category, even if the video CONTENT is code,
+#   anime, or a film scene. Full-frame content with NO app UI -> content
+#   category (Anime/Memes/Films/Games).
+# - Games merges Mobile Legends + other games screenshots.
+# Few-shot labels (train_fewshot.py) teach the borderline cases.
+categories:
+  Duolingo:
+    folder: Duolingo
+    prompts:
+      - "a screenshot of the Duolingo app interface with the green owl mascot"
+      - "a Duolingo phone screen showing a lesson path with circular nodes"
+      - "a Duolingo exercise screen with a streak flame and hearts"
+      - "the Duolingo language app with its cartoon owl character"
+    ocr_keywords:
+      - duolingo
+      - streak
+      - lingot
+      - "daily quest"
+      - "super duolingo"
+
+  Anime:
+    folder: Anime
+    prompts:
+      - "a full-screen anime illustration filling the whole image"
+      - "one anime character artwork, Japanese animation style drawing"
+      - "an anime movie frame with animated characters"
+      - "black and white manga comic panels"
+    ocr_keywords: []
+
+  Games:
+    folder: Games
+    # Merged category (v5): Mobile Legends + all other game screenshots.
+    # Prompts keep MLBB specifics so MLBB screens still match strongly.
+    prompts:
+      - "Mobile Legends Bang Bang gameplay with a MOBA minimap in the corner"
+      - "a Mobile Legends victory screen with MVP and hero stats"
+      - "a mobile video game screen with health bars, minimap and ability buttons"
+      - "a video game character selection or lobby screen on a phone"
+      - "top-down mobile MOBA or RPG gameplay battle"
+    ocr_keywords:
+      - mobile legends
+      - moonton
+      - "first blood"
+      - turret
+      - savage
+      - starlight
+      - "in-game friends"
+      - genshin
+      - valorant
+      - roblox
+      - minecraft
+
+  Films:
+    folder: Films
+    # Live-action film/TV stills with NO app UI visible (full-frame scenes).
+    prompts:
+      - "a still frame from a live action movie or TV show with real actors"
+      - "a cinematic film scene with actors in dramatic lighting"
+      - "a television drama scene with real people acting"
+    ocr_keywords: []
+
+  Memes:
+    folder: Memes
+    prompts:
+      - "an image macro meme with large bold white caption text at the top and bottom over a picture"
+      - "a funny internet meme with a caption written across the image"
+      - "a reaction meme image with big text overlaid on a character"
+      - "humorous meme picture with Impact font text"
+    ocr_keywords: []
+
+  YouTube:
+    folder: YouTube
+    prompts:
+      - "a screenshot of the YouTube app interface with video thumbnails"
+      - "a YouTube channel page on a phone with a subscribe button"
+      - "a YouTube Studio analytics dashboard on a phone"
+      - "the YouTube Shorts interface with like, dislike and share buttons"
+    ocr_keywords:
+      - youtube
+      - subscribe
+
+  Facebook:
+    folder: Facebook
+    prompts:
+      - "a screenshot of the Facebook app feed on a phone"
+      - "a Facebook group page with posts and members on mobile"
+      - "a Facebook profile page with cover photo and friends on mobile"
+    ocr_keywords:
+      - facebook
+
+  TikTok:
+    folder: TikTok
+    prompts:
+      - "a TikTok profile page with follower counts and a video grid"
+      - "the TikTok app interface with a video and like buttons on the side"
+    ocr_keywords:
+      - tiktok
+
+  "School/Code":
+    folder: "School and Code"
+    prompts:
+      - "a screenshot of computer code in a code editor with syntax highlighting"
+      - "a document, presentation slide or school form with text on a phone or computer screen"
+      - "lecture notes or an assignment document screenshot"
+    ocr_keywords: []
+
+  Others:
+    folder: Others
+    prompts:
+      - "a screenshot of a mobile app interface with menus, buttons and text"
+      - "a phone screenshot of a browser page, settings menu or chat conversation"
+      - "a photograph of real people, places or objects"
+      - "a mobile app screen that only has a small profile picture"
+    ocr_keywords: []

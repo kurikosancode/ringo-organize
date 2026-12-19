@@ -1,0 +1,27 @@
+{
+  "categories": [
+    "Duolingo",
+    "Anime",
+    "Games",
+    "Films",
+    "Memes",
+    "YouTube",
+    "Facebook",
+    "TikTok",
+    "School/Code",
+    "Others"
+  ],
+  "model_classes": [
+    "Duolingo",
+    "Anime",
+    "Games",
+    "Films",
+    "Memes",
+    "YouTube",
+    "Facebook",
+    "TikTok",
+    "School/Code"
+  ],
+  "embedding_dim": 512,
+  "logit_scale": 100.00000762939453
+}
