@@ -20,6 +20,9 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from desktop_utils import open_path
+from theme import CONSOLE_BG, CONSOLE_FG, FONT_MONO, labeled_entry
+
 PROJECT_DIR = Path(__file__).resolve().parent
 EMBEDDINGS_PY = PROJECT_DIR / "embeddings.py"
 TRAIN_PY = PROJECT_DIR / "train_fewshot.py"
@@ -87,63 +90,68 @@ class TrainApp:
     def _build_widgets(self):
         frame = ttk.Frame(self.root, padding=14)
         frame.pack(fill="both", expand=True)
-        frame.columnconfigure(1, weight=1)
+        frame.columnconfigure(0, weight=1)
 
-        ttk.Label(frame, text="New model file").grid(
-            row=0, column=0, sticky="w", padx=6, pady=5)
-        ttk.Entry(frame, textvariable=self.model_var).grid(
-            row=0, column=1, sticky="ew", padx=6, pady=5)
-        ttk.Button(frame, text="Browse…", command=self._browse_model).grid(
-            row=0, column=2, padx=6, pady=5)
+        next_row = labeled_entry(frame, 0, "New model file",
+                                 self.model_var, self._browse_model)
 
         options = ttk.LabelFrame(frame, text="After training", padding=8)
-        options.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(8, 4))
+        options.grid(row=next_row, column=0, sticky="ew", pady=(8, 4))
+        next_row += 1
         ttk.Checkbutton(options, text="Also classify a folder with the new model",
                         variable=self.do_classify_var).pack(anchor="w", padx=4, pady=2)
-        row_in = ttk.Frame(options); row_in.pack(fill="x", padx=4, pady=2)
-        ttk.Label(row_in, text="Classify input:").pack(side="left", padx=4)
-        ttk.Entry(row_in, textvariable=self.classify_input_var).pack(
-            side="left", fill="x", expand=True, padx=4)
-        ttk.Button(row_in, text="Browse…",
-                   command=lambda: self._browse(self.classify_input_var)).pack(side="left", padx=4)
-        row_out = ttk.Frame(options); row_out.pack(fill="x", padx=4, pady=2)
-        ttk.Label(row_out, text="Classify output:").pack(side="left", padx=4)
-        ttk.Entry(row_out, textvariable=self.classify_output_var).pack(
-            side="left", fill="x", expand=True, padx=4)
-        ttk.Button(row_out, text="Browse…",
-                   command=lambda: self._browse(self.classify_output_var)).pack(side="left", padx=4)
+        for field_text, var in (("Classify input:", self.classify_input_var),
+                                ("Classify output:", self.classify_output_var)):
+            ttk.Label(options, text=field_text,
+                      style="Muted.TLabel").pack(anchor="w", padx=4, pady=(4, 1))
+            row = ttk.Frame(options)
+            row.pack(fill="x", padx=4, pady=(0, 2))
+            ttk.Entry(row, textvariable=var).pack(
+                side="left", fill="x", expand=True, padx=4)
+            ttk.Button(row, text="Browse…",
+                       command=lambda v=var: self._browse(v)).pack(
+                           side="left", padx=4)
 
-        buttons = ttk.Frame(frame)
-        buttons.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(6, 2))
-        self.run_btn = ttk.Button(buttons, text="▶  Train Model", command=self._start)
+        buttons = ttk.Frame(frame, style="Surface.TFrame", padding=6)
+        buttons.grid(row=next_row, column=0, sticky="ew", pady=(6, 2))
+        next_row += 1
+        self.run_btn = ttk.Button(buttons, text="▶  Train Model", command=self._start,
+                                  style="Accent.TButton")
         self.run_btn.pack(side="left", padx=4)
         self.cancel_btn = ttk.Button(buttons, text="■  Cancel", command=self._cancel,
                                      state="disabled")
         self.cancel_btn.pack(side="left", padx=4)
         ttk.Button(buttons, text="Open Model Folder",
-                   command=lambda: os.startfile(PROJECT_DIR)).pack(side="left", padx=4)
+                   command=lambda: open_path(PROJECT_DIR)).pack(side="left", padx=4)
 
         self.progress = ttk.Progressbar(frame, mode="determinate", maximum=100)
-        self.progress.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(7, 2))
+        self.progress.grid(row=next_row, column=0, sticky="ew", pady=(7, 2))
+        next_row += 1
         ttk.Label(frame, textvariable=self.status_var, wraplength=760).grid(
-            row=4, column=0, columnspan=3, sticky="w", padx=6, pady=3)
+            row=next_row, column=0, sticky="w", padx=6, pady=3)
+        next_row += 1
 
         ttk.Label(frame, text="Log (validation table appears here)").grid(
-            row=5, column=0, columnspan=3, sticky="w", padx=6, pady=(6, 2))
-        self.log_text = tk.Text(frame, height=16, wrap="word", state="disabled")
-        self.log_text.grid(row=6, column=0, columnspan=3, sticky="nsew", padx=6, pady=4)
-        frame.rowconfigure(6, weight=1)
+            row=next_row, column=0, sticky="w", padx=6, pady=(6, 2))
+        next_row += 1
+        self.log_text = tk.Text(frame, height=16, wrap="word", state="disabled",
+                                bg=CONSOLE_BG, fg=CONSOLE_FG,
+                                insertbackground=CONSOLE_FG, font=FONT_MONO,
+                                highlightthickness=1, highlightcolor="#313844")
+        self.log_text.grid(row=next_row, column=0, sticky="nsew", padx=6, pady=4)
+        frame.rowconfigure(next_row, weight=1)
         scrollbar = ttk.Scrollbar(frame, orient="vertical", command=self.log_text.yview)
-        scrollbar.grid(row=6, column=3, sticky="ns")
+        scrollbar.grid(row=next_row, column=1, sticky="ns")
         self.log_text.configure(yscrollcommand=scrollbar.set)
+        next_row += 1
 
         ttk.Label(
             frame,
             text="Others is excluded from the few-shot head (residual class). "
                  "The trainer only saves this model if it builds a valid dataset; "
                  "check macro-F1 in the log before using it.",
-            foreground="#666666",
-        ).grid(row=7, column=0, columnspan=3, sticky="w", padx=6, pady=2)
+            style="Muted.TLabel",
+        ).grid(row=next_row, column=0, sticky="w", padx=6, pady=2)
 
     def _browse(self, var: tk.StringVar):
         chosen = filedialog.askdirectory()

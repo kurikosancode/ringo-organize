@@ -143,3 +143,16 @@ categories:
       - "a photograph of real people, places or objects"
       - "a mobile app screen that only has a small profile picture"
     ocr_keywords: []
+
+# Video-only categories: consulted by classify_videos.py (per-frame
+# zero-shot) but NOT part of the image taxonomy above — no few-shot head,
+# no Android bundle entry. Add more personal video categories here, e.g.
+# Travel or Family, with prompts describing representative frames.
+video_categories:
+  Video Diary:
+    folder: Video Diary
+    prompts:
+      - "a selfie video frame of a person talking to the front camera, video diary vlog"
+      - "a handheld front-camera frame of someone recording themselves at home, personal video diary"
+      - "a casual personal vlog frame, a person filming themselves in daily life"
+    ocr_keywords: []

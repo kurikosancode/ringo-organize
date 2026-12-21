@@ -139,7 +139,12 @@ Key behaviors:
 
 ---
 
-# V3 proposal — more categories + few-shot personalization (plan only, not yet built)
+# V3 — more categories + few-shot personalization (built)
+
+Status: implemented and shipped (few-shot model V7, 10 categories with
+Games/Films added in V5; `train_fewshot.py` only saves a head that beats
+zero-shot on held-out folds). The proposal below is kept as the record of
+the design rationale.
 
 **Question:** will (1) adding app categories (YouTube, FB, …) and
 (2) few-shot personalization improve accuracy? **Yes — they fix different

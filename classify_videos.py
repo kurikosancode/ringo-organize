@@ -49,6 +49,14 @@ def main(argv=None) -> int:
     script_dir = Path(__file__).resolve().parent
     config = load_config(Path(args.config) if args.config else script_dir / "config.yaml")
     config_cats = list(config["categories"].keys())
+    # Video-only categories (config.yaml `video_categories`, e.g. Video
+    # Diary): zero-shot only, no few-shot head — merged in here so frame
+    # voting/decide() can land videos in those folders. Images and the
+    # Android bundle are unaffected.
+    video_cats = list(config.get("video_categories", {}).keys())
+    video_config = {**config, "categories": {**config["categories"],
+                                             **config.get("video_categories", {})}}
+    all_cats = config_cats + video_cats
     input_dir = Path(args.input)
     output_dir = Path(args.output)
     if not input_dir.is_dir():
@@ -84,13 +92,14 @@ def main(argv=None) -> int:
             frame_hash[f] = h
             if h not in emb_cache:
                 missing.append(f)
+    clf = None  # loaded once, reused for frame embedding + classification
     if missing:
         print(f"embedding {len(missing)} new frames… (run embeddings.py for progress)")
         # Import here to reuse the proven batching.
         from embeddings import save_cache
-        clf_tmp = ClipClassifier(config)
+        clf = ClipClassifier(config)
         from PIL import Image
-        for start in range(0, len(missing), 32):
+        for batch_no, start in enumerate(range(0, len(missing), 32), start=1):
             batch = missing[start:start + 32]
             imgs = []
             ok = []
@@ -102,9 +111,11 @@ def main(argv=None) -> int:
                 except Exception:
                     continue
             if imgs:
-                for f, emb in zip(ok, clf_tmp.image_embeddings_batch(imgs)):
+                for f, emb in zip(ok, clf.image_embeddings_batch(imgs)):
                     emb_cache[frame_hash[f]] = np.array(emb, dtype=np.float32)
             print(f"  embedded {min(start + 32, len(missing))}/{len(missing)}", flush=True)
+            if batch_no % 10 == 0:  # persist progress for resume
+                save_cache(Path(args.embeddings), emb_cache)
         save_cache(Path(args.embeddings), emb_cache)
 
     # Classify frames with the trained model.
@@ -112,14 +123,15 @@ def main(argv=None) -> int:
     model = {k: model_data[k] for k in model_data.files}
     model_classes = [str(c) for c in model["classes"]]
     weight = float(model["weight"])
-    clf = ClipClassifier(config)
+    if clf is None:
+        clf = ClipClassifier(config)
 
     hashes = sorted(emb_cache.keys())
     x_all = normalize_rows(np.stack([emb_cache[h] for h in hashes]).astype(np.float64))
-    zero_all = zero_shot_probs(x_all, clf, config, config_cats)
+    zero_all = zero_shot_probs(x_all, clf, video_config, all_cats)
     few_model = fewshot_probs(x_all, model, model_classes)
     if align_model_probs is not None:
-        few_all = align_model_probs(few_model, model_classes, config_cats)
+        few_all = align_model_probs(few_model, model_classes, all_cats)
     else:
         few_all = few_model
     hash_index = {h: i for i, h in enumerate(hashes)}
@@ -133,25 +145,38 @@ def main(argv=None) -> int:
     new_rows = []
     for video in videos:
         frames = frame_files.get(video.name, [])
-        labels, best_decision = [], None
+        labels, decisions, best_decision = [], [], None
         for f in frames:
             h = frame_hash.get(f)
             if h is None or h not in hash_index:
                 continue
             i = hash_index[h]
             fused = {}
-            for ci, cat in enumerate(config_cats):
+            for ci, cat in enumerate(all_cats):
                 few_p = float(few_all[i, ci]) if align_model_probs is not None else (
                     float(few_all[i, model_classes.index(cat)]) if cat in model_classes else 0.0)
                 fused[cat] = weight * few_p + (1 - weight) * float(zero_all[i, ci])
-            decision = decide(fused, "", config)
+            decision = decide(fused, "", video_config)
+            decisions.append(decision)
             labels.append(decision.label)
             if best_decision is None or decision.confidence > best_decision.confidence:
                 best_decision = decision
-        winner = majority_label(labels) if labels else "Others"
-        folder = winner if best_decision else "Others"
-        # Map category to its configured folder name.
-        folder_name = config["categories"].get(winner, {}).get("folder", winner) if winner in config["categories"] else winner
+        if not decisions:
+            predicted = "Others"
+            folder_name = config["categories"].get("Others", {}).get("folder", "Others")
+        else:
+            # Majority vote over each frame's effective folder — decide()
+            # already routes unsure frames to _Review, so a video whose
+            # frames are mostly unsure lands in _Review like an image.
+            winner_folder = majority_label([d.folder for d in decisions])
+            if winner_folder == "_Review":
+                predicted, folder_name = best_decision.label, "_Review"
+            else:
+                predicted = next(
+                    (cat for cat, cfg in video_config["categories"].items()
+                     if cfg.get("folder", cat) == winner_folder),
+                    best_decision.label)
+                folder_name = winner_folder
 
         if args.dry_run:
             status, destination = "dry-run", ""
@@ -169,17 +194,17 @@ def main(argv=None) -> int:
         new_rows.append({
             "source_path": str(video),
             "filename": video.name,
-            "predicted": winner,
+            "predicted": predicted,
             "folder": folder_name,
             "confidence": f"{best_decision.confidence:.3f}" if best_decision else "",
             "margin": f"{best_decision.margin:.3f}" if best_decision else "",
-            "reason": f"video frames {Counter(labels)} -> {winner}",
+            "reason": f"video frames {Counter(labels)} -> {folder_name}",
             "status": status,
             "destination": str(destination),
             "scores": score_preview(best_decision.scores) if best_decision else "",
             "ocr_preview": "",
         })
-        print(f"  {video.name} -> {winner} (frames: {labels})")
+        print(f"  {video.name} -> {folder_name} (frames: {labels})")
 
     output_dir.mkdir(parents=True, exist_ok=True)
     all_rows = existing_rows + new_rows

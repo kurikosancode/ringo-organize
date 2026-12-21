@@ -32,7 +32,10 @@ except Exception as exc:  # pragma: no cover
 
 from PIL import Image, ImageDraw, ImageOps, ImageTk
 
+from theme import FONT_MONO, apply_theme
+
 PROJECT_DIR = Path(__file__).resolve().parent
+UI_FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
 LABELED_DIR = PROJECT_DIR / "labeled"
 PROGRESS_FILE = PROJECT_DIR / "labeler_progress.json"
 POOL_DIRS = ["hard_pool", "label_pool_topup", "label_pool"]
@@ -332,29 +335,34 @@ class LabelerApp:
                    command=lambda: self._rebuild_queue(self.queue_var.get())).pack(side="left", padx=4)
         ttk.Label(queue_bar,
                   text="review = latest _Review · sample = balanced picks from latest run",
-                  foreground="#666666").pack(side="left", padx=6)
+                  style="Muted.TLabel").pack(side="left", padx=6)
 
         top = ttk.Frame(self.root, padding=8)
         top.pack(fill="x")
         self.progress_var = tk.StringVar(value="")
         ttk.Label(top, textvariable=self.progress_var,
-                  font=("Segoe UI", 11, "bold")).pack(side="left")
+                  font=(UI_FONT, 11, "bold")).pack(side="left")
         self.counts_var = tk.StringVar(value="")
-        ttk.Label(top, textvariable=self.counts_var).pack(side="right")
+        ttk.Label(self.root, textvariable=self.counts_var,
+                  style="Muted.TLabel").pack(fill="x", padx=8, pady=(0, 2))
 
         self.hint_var = tk.StringVar(value="")
         ttk.Label(self.root, textvariable=self.hint_var,
-                  foreground="#666666").pack(pady=(2, 0))
+                  style="Muted.TLabel").pack(pady=(2, 0))
 
-        self.canvas = tk.Canvas(self.root, bg="#111111", highlightthickness=0)
+        self.canvas = tk.Canvas(self.root, bg="#111111", highlightthickness=1,
+                                highlightbackground="#3a4150",
+                                highlightcolor="#3a4150")
         self.canvas.pack(fill="both", expand=True, padx=8, pady=6)
         self.canvas.bind("<Configure>", lambda _e: self._render_image())
 
         self.filename_var = tk.StringVar(value="")
         ttk.Label(self.root, textvariable=self.filename_var,
-                  font=("Consolas", 9)).pack()
+                  font=FONT_MONO).pack()
 
-        grid = ttk.Frame(self.root, padding=8)
+        dock = ttk.Frame(self.root, style="Surface.TFrame", padding=8)
+        dock.pack(fill="x", padx=8, pady=(0, 4))
+        grid = ttk.Frame(dock, padding=0)
         grid.pack(fill="x")
         for col in range(5):
             grid.columnconfigure(col, weight=1)
@@ -364,13 +372,13 @@ class LabelerApp:
             btn = ttk.Button(grid, text=text,
                              command=lambda k=key: self._choose(k))
             btn.grid(row=r, column=c, padx=4, pady=4, sticky="ew")
-        util = ttk.Frame(self.root, padding=(8, 0, 8, 8))
+        util = ttk.Frame(dock, padding=(0, 0, 0, 0))
         util.pack(fill="x")
         ttk.Button(util, text="U Undo", command=self._undo).pack(side="left", padx=4)
         ttk.Button(util, text="Q Quit & Save", command=self._quit).pack(side="left", padx=4)
         ttk.Label(util, text="Keys: 1-9 · F Films · 0 skip · T trash · U undo · Q quit "
                              "| UI visible → app wins, even if content is code/anime",
-                  foreground="#666666").pack(side="right")
+                  style="Muted.TLabel").pack(side="right")
 
         for key, _cat, _label in ACTIONS:
             self.root.bind(key, lambda _e, k=key: self._choose(k))
@@ -383,6 +391,8 @@ class LabelerApp:
 
     def _render_image(self):
         if self.index >= len(self.queue):
+            # Redraw completion text centered now the canvas has real size.
+            self._show_current()
             return
         path, _hint = self.queue[self.index]
         w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
@@ -420,7 +430,7 @@ class LabelerApp:
                 self.canvas.winfo_width() // 2 or 400,
                 (self.canvas.winfo_height() // 2 or 300),
                 text="Queue complete — nice work!\nSay 'done' in chat to retrain.",
-                fill="white", font=("Segoe UI", 16), justify="center")
+                fill="white", font=(UI_FONT, 16), justify="center")
             self._save_progress()
             return
         path, hint = self.queue[self.index]
@@ -540,6 +550,7 @@ def main(argv=None) -> int:
         return 0
 
     root = tk.Tk()
+    apply_theme(root, dark=False)
     LabelerApp(root, queue, args.queue)
     root.mainloop()
     return 0

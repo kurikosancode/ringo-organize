@@ -50,12 +50,12 @@ class SettingsDialog(tk.Toplevel):
         ttk.Label(
             frame,
             text="Drive and video settings arrive in Phase 1.",
-            foreground="#666666",
+            style="Muted.TLabel",
         ).grid(row=2, column=0, columnspan=3, sticky="w", padx=6, pady=6)
 
         buttons = ttk.Frame(frame)
         buttons.grid(row=3, column=0, columnspan=3, sticky="e", pady=(10, 0))
-        ttk.Button(buttons, text="OK", command=self._ok).pack(side="left", padx=4)
+        ttk.Button(buttons, text="OK", command=self._ok, style="Accent.TButton").pack(side="left", padx=4)
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="left", padx=4)
 
     def _browse_model(self):

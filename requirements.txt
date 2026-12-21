@@ -1,16 +1,18 @@
-# CPU-only PyTorch (Windows). For other platforms / GPU builds see
+# CPU-only PyTorch (Windows/Linux/macOS). For GPU builds see
 # https://pytorch.org/get-started/locally/ — then install the rest.
+# Versions pinned to the set verified working (tests + real CLIP run).
 --index-url https://download.pytorch.org/whl/cpu
 --extra-index-url https://pypi.org/simple
-torch
-transformers
-Pillow
-PyYAML
-tqdm
+torch==2.16.0+cpu
+transformers==5.27.1
+Pillow==13.0.0
+PyYAML==6.0.5
+tqdm==4.70.2
+numpy==2.5.5
 # OCR keyword boost + meme-caption position detection (GUI enables by default).
-rapidocr-onnxruntime
+rapidocr-onnxruntime==1.2.3
 # Few-shot head training/eval (train_fewshot.py).
-scikit-learn
-opencv-python
-google-api-python-client
-google-auth-oauthlib
+scikit-learn==1.10.0
+opencv-python==5.1.0.95
+google-api-python-client==2.204.1
+google-auth-oauthlib==1.6.0

@@ -5,8 +5,9 @@ Exports openai/clip-vit-base-patch32's visual tower to ONNX (input
 pixel_values [1,3,224,224] -> normalized 512-d embedding), averages the
 text prompts per category, and bundles centroids + thresholds as .npz.
 
-Run with the isolated venv python (numpy 1.26 / onnx 1.16 / ort 1.18):
-  C:\\Users\\Admiin\\AppData\\Local\\Temp\\opencode\\ringo_mobile_venv\\Scripts\\python.exe export_android_model.py
+Run with the isolated venv python (numpy 1.26 / onnx 1.16 / ort 1.18),
+e.g. `<venv>/bin/python export_android_model.py` (Linux/macOS) or
+`<venv>\\Scripts\\python.exe export_android_model.py` (Windows).
 """
 
 from __future__ import annotations

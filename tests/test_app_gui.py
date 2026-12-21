@@ -17,11 +17,12 @@ class UnifiedAppTests(unittest.TestCase):
         root.withdraw()
         try:
             app = UnifiedApp(root, start_tab="classify")
-            self.assertEqual(len(app.notebook.tabs()), 3)
-            texts = [app.notebook.tab(t, "text") for t in app.notebook.tabs()]
+            self.assertEqual(len(app._segment_btns), 3)
+            texts = [b.cget("text") for b in app._segment_btns.values()]
             self.assertEqual(texts, list(TAB_LABELS.values()))
             self.assertIsNotNone(app.classify_app)
             self.assertIsNotNone(app.train_app)
+            self.assertEqual(app._theme.get(), "light")  # light is default
         finally:
             root.destroy()
 
@@ -30,7 +31,10 @@ class UnifiedAppTests(unittest.TestCase):
         root.withdraw()
         try:
             app = UnifiedApp(root, start_tab="review")
-            self.assertEqual(app.notebook.select(), str(app.frames["review"]))
+            self.assertEqual(app._current_tab, "review")
+            selected = [k for k, b in app._segment_btns.items()
+                        if str(b.cget("style")) == "SegmentSelected.TButton"]
+            self.assertEqual(selected, ["review"])
         finally:
             root.destroy()
 

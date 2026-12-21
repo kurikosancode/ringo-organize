@@ -86,7 +86,8 @@ def main(argv=None) -> int:
     except ImportError:  # pragma: no cover
         progress = None
 
-    for start in range(0, len(pending), args.batch_size):
+    for batch_no, start in enumerate(
+            range(0, len(pending), args.batch_size), start=1):
         batch = pending[start:start + args.batch_size]
         batch_images, batch_ok = [], []
         for path, digest in batch:
@@ -100,6 +101,10 @@ def main(argv=None) -> int:
             embeddings = clf.image_embeddings_batch(batch_images)
             for (_path, digest), emb in zip(batch_ok, embeddings):
                 cache[digest] = np.array(emb, dtype=np.float32)
+        # Periodically persist so an interrupted embedding run resumes
+        # instead of losing every batch processed so far.
+        if batch_no % 10 == 0:
+            save_cache(out_path, cache)
         if progress:
             progress.update(len(batch))
         elif start % (args.batch_size * 10) == 0:

@@ -234,7 +234,8 @@ def main(argv=None) -> int:
 
     if clip is not None and pending:
         from PIL import Image
-        for start in range(0, len(pending), args.batch_size):
+        for batch_no, start in enumerate(
+                range(0, len(pending), args.batch_size), start=1):
             batch = pending[start:start + args.batch_size]
             batch_images = []
             batch_ok = []
@@ -263,6 +264,10 @@ def main(argv=None) -> int:
                     results[idx] = {"signals": signals, "hash": digest}
             if progress:
                 progress.update(len(batch))
+            # Periodically persist so an interrupted long run can resume
+            # instead of losing every batch processed so far.
+            if batch_no % 10 == 0:
+                cache.save()
 
     if ocr is not None and ocr.available and ocr_pending:
         for idx, path, digest in ocr_pending:

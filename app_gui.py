@@ -18,6 +18,7 @@ from future_gui import FutureOrganizerApp
 from labeler_gui import LabelerApp, collect_review_queue, load_config
 from review_gui import ReviewApp, latest_sorted_dir, load_review_items
 from settings_gui import SettingsDialog
+from theme import apply_theme
 from train_gui import TrainApp
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -38,34 +39,58 @@ class UnifiedApp:
         self.root.geometry("1100x850")
         self.root.minsize(950, 720)
 
-        # Theme
-        self._theme = tk.StringVar(value="dark")
+        # Theme (light by default; toggle in header or Settings)
+        self._theme = tk.StringVar(value="light")
         self._apply_theme()
 
-        notebook = ttk.Notebook(root)
-        notebook.pack(fill="both", expand=True)
+        # Header: title, segmented tab control, theme/settings/about.
+        # Panels are stacked frames; segmented buttons raise the active one.
+        header = ttk.Frame(root, padding=(14, 12, 14, 4))
+        header.pack(fill="x")
+        ttk.Label(header, text="Ringo Screenshot Organizer",
+                  style="Title.TLabel").pack(side="left")
+        seg = ttk.Frame(header)
+        seg.pack(side="left", padx=(18, 0))
+        self._segment_btns = {}
+        for key, label in TAB_LABELS.items():
+            btn = ttk.Button(seg, text=label, style="Segment.TButton",
+                             command=lambda k=key: self._select_tab(k))
+            btn.pack(side="left", padx=2)
+            self._segment_btns[key] = btn
+        self._theme_btn = ttk.Button(header, text="☾ Dark",
+                                     command=self._toggle_theme)
+        self._theme_btn.pack(side="right", padx=(4, 0))
+        ttk.Button(header, text="About", command=self._show_about).pack(
+            side="right", padx=2)
+        ttk.Button(header, text="⚙ Settings",
+                   command=self._open_settings).pack(side="right", padx=2)
+
+        content = ttk.Frame(root)
+        content.pack(fill="both", expand=True, padx=12, pady=(4, 12))
+        content.grid_rowconfigure(0, weight=1)
+        content.columnconfigure(0, weight=1)
 
         self.frames = {}
 
         # --- Classify tab ---
-        classify_frame = ttk.Frame(notebook)
-        notebook.add(classify_frame, text=TAB_LABELS["classify"])
+        classify_frame = ttk.Frame(content)
+        classify_frame.grid(row=0, column=0, sticky="nsew")
         classify_frame.columnconfigure(0, weight=1)
         classify_frame.rowconfigure(0, weight=1)
         self.classify_app = FutureOrganizerApp(classify_frame)
         self.frames["classify"] = classify_frame
 
         # --- Train tab ---
-        train_frame = ttk.Frame(notebook)
-        notebook.add(train_frame, text=TAB_LABELS["train"])
+        train_frame = ttk.Frame(content)
+        train_frame.grid(row=0, column=0, sticky="nsew")
         train_frame.columnconfigure(0, weight=1)
         train_frame.rowconfigure(0, weight=1)
         self.train_app = TrainApp(train_frame)
         self.frames["train"] = train_frame
 
         # --- Review tab ---
-        review_frame = ttk.Frame(notebook)
-        notebook.add(review_frame, text=TAB_LABELS["review"])
+        review_frame = ttk.Frame(content)
+        review_frame.grid(row=0, column=0, sticky="nsew")
         review_frame.columnconfigure(0, weight=1)
         review_frame.rowconfigure(1, weight=1)
         self.review_app = None
@@ -73,72 +98,46 @@ class UnifiedApp:
         ttk.Label(
             review_frame,
             textvariable=self.review_status,
-            foreground="#444444",
+            style="Muted.TLabel",
         ).grid(row=0, column=0, sticky="w", padx=8, pady=(8, 4))
         self.review_placeholder = ttk.Frame(review_frame)
         self.review_placeholder.grid(row=1, column=0, sticky="nsew")
         self.frames["review"] = review_frame
 
-        self.notebook = notebook
-        self._review_loaded = False
-        notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
-        if start_tab in TAB_LABELS:
-            notebook.select(self.frames[start_tab])
-        self._on_tab_changed()
-
-        # Menu bar
-        self._build_menu()
+        # (output_dir, report.csv mtime) of the Review tab's current
+        # contents, or None when nothing has been loaded yet. The tab is
+        # reloaded when this key changes (e.g. after a Classify run), so
+        # peeking at Review before sorting no longer poisons the session.
+        self._review_loaded_key = None
+        self._current_tab = start_tab if start_tab in TAB_LABELS else "classify"
+        self.frames[self._current_tab].tkraise()
+        self._sync_segmented()
+        self._check_review_reload()
 
     def _apply_theme(self):
-        style = ttk.Style()
-        if self._theme.get() == "dark":
-            style.theme_use("clam")
-            style.configure(".", background="#1e1e1e", foreground="#e0e0e0")
-            style.configure("TFrame", background="#1e1e1e")
-            style.configure("TLabel", background="#1e1e1e", foreground="#e0e0e0")
-            style.configure("TButton", background="#333333", foreground="#e0e0e0")
-            style.map("TButton", background=[("active", "#444444")])
-            style.configure("TEntry", fieldbackground="#2a2a2a", foreground="#e0e0e0")
-            style.configure("TCombobox", fieldbackground="#2a2a2a", foreground="#e0e0e0")
-            style.configure("TNotebook", background="#1e1e1e", borderwidth=0)
-            style.configure("TNotebook.Tab", background="#2a2a2a", foreground="#e0e0e0", padding=[12, 6])
-            style.map("TNotebook.Tab", background=[("selected", "#333333")], foreground=[("selected", "#ffffff")])
-            style.configure("TProgressbar", background="#4caf50", troughcolor="#2a2a2a")
-            style.configure("TLabelframe", background="#1e1e1e", foreground="#e0e0e0")
-            style.configure("TLabelframe.Label", background="#1e1e1e", foreground="#e0e0e0")
-        else:
-            style.theme_use("default")
+        apply_theme(self.root, dark=(self._theme.get() == "dark"))
+        if hasattr(self, "_theme_btn"):
+            self._theme_btn.configure(
+                text="☀ Light" if self._theme.get() == "dark" else "☾ Dark")
 
     def _toggle_theme(self):
         self._theme.set("light" if self._theme.get() == "dark" else "dark")
         self._apply_theme()
 
-    def _build_menu(self):
-        menubar = tk.Menu(self.root)
-        self.root.config(menu=menubar)
+    def _select_tab(self, key: str):
+        self._current_tab = key
+        self.frames[key].tkraise()
+        self._sync_segmented()
+        self._check_review_reload()
 
-        # File menu
-        file_menu = tk.Menu(menubar, tearoff=0)
-        menubar.add_cascade(label="File", menu=file_menu)
-        file_menu.add_command(label="Settings...", command=self._open_settings)
-        file_menu.add_separator()
-        file_menu.add_command(label="Quit", command=self.root.quit)
-
-        # View menu
-        view_menu = tk.Menu(menubar, tearoff=0)
-        menubar.add_cascade(label="View", menu=view_menu)
-        view_menu.add_checkbutton(
-            label="Dark Mode",
-            variable=self._theme,
-            onvalue="dark",
-            offvalue="light",
-            command=self._toggle_theme,
-        )
-
-        # Help menu
-        help_menu = tk.Menu(menubar, tearoff=0)
-        menubar.add_cascade(label="Help", menu=help_menu)
-        help_menu.add_command(label="About", command=self._show_about)
+    def _sync_segmented(self):
+        if not hasattr(self, "_segment_btns"):
+            return
+        for key, btn in self._segment_btns.items():
+            style = ("SegmentSelected.TButton"
+                     if key == getattr(self, "_current_tab", None)
+                     else "Segment.TButton")
+            btn.configure(style=style)
 
     def _open_settings(self):
         SettingsDialog(self.root, self)
@@ -151,31 +150,58 @@ class UnifiedApp:
             "Built with Python, Tkinter, CLIP, and ONNX Runtime.",
         )
 
-    def _on_tab_changed(self, _event=None):
+    def _review_key(self):
+        """Identity of the newest classification output, for reload checks."""
+        output_dir = latest_sorted_dir()
+        if output_dir is None:
+            return None
         try:
-            selected = self.notebook.select()
-        except tk.TclError:
+            mtime = (output_dir / "report.csv").stat().st_mtime
+        except OSError:
+            return None
+        return (str(output_dir), mtime)
+
+    def _check_review_reload(self):
+        if getattr(self, "_current_tab", None) != "review":
             return
-        if selected == str(self.frames.get("review")) and not self._review_loaded:
+        # (Re)load only when the newest output changed since last load, so
+        # a Classify run mid-session shows up without discarding manual
+        # review moves already made against the current report.
+        if self._review_key() != self._review_loaded_key:
             self._load_review_tab()
 
     def _load_review_tab(self):
-        self._review_loaded = True
+        for child in list(self.review_placeholder.winfo_children()):
+            child.destroy()
+        self.review_app = None
         output_dir = latest_sorted_dir()
         if output_dir is None:
+            self._review_loaded_key = None
             self.review_status.set("No sorted output folder found yet. Run Classify first.")
             return
+        try:
+            mtime = (output_dir / "report.csv").stat().st_mtime
+        except OSError:
+            mtime = None
+        self._review_loaded_key = (str(output_dir), mtime)
         items, rows = load_review_items(output_dir)
         self.review_status.set(
             f"{output_dir.name}: {len(items)} files in _Review. "
             "Moves happen in place; Trash is moved later for deletion."
         )
-        if not items:
+        if not items and not rows:
             ttk.Label(
                 self.review_placeholder,
                 text="No files remain in _Review.",
             ).pack(padx=12, pady=12)
             return
+        if not items:
+            # _Review is empty but filed folders exist: still open the tab
+            # so "Worst in Category" mode can audit them.
+            self.review_status.set(
+                f"{output_dir.name}: _Review is empty — "
+                "switch to Worst in Category mode to audit filed folders."
+            )
         self.review_app = ReviewApp(
             self.review_placeholder, output_dir, items, rows
         )

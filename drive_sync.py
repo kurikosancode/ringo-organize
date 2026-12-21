@@ -76,20 +76,23 @@ def ensure_folder(service, name: str, parent_id: str | None = None) -> str:
     return created["id"]
 
 
-def list_names(service, folder_id: str) -> set[str]:
-    names = set()
+def list_folder_files(service, folder_id: str) -> dict[str, int | None]:
+    """Map filename -> size in bytes (None when Drive omits size)."""
+    files: dict[str, int | None] = {}
     page_token = None
     while True:
         resp = service.files().list(
             q=f"'{folder_id}' in parents and trashed = false",
-            fields="nextPageToken,files(name)",
+            fields="nextPageToken,files(name,size)",
             pageToken=page_token,
         ).execute()
-        names.update(f["name"] for f in resp.get("files", []))
+        for f in resp.get("files", []):
+            size = f.get("size")
+            files[f["name"]] = int(size) if size else None
         page_token = resp.get("nextPageToken")
         if not page_token:
             break
-    return names
+    return files
 
 
 def upload_folder(local_root: Path) -> dict:
@@ -105,13 +108,18 @@ def upload_folder(local_root: Path) -> dict:
     for cat_dir in sorted(p for p in local_root.iterdir()
                           if p.is_dir() and p.name not in EXCLUDE_DIRS):
         drive_cat = ensure_folder(service, cat_dir.name, root_id)
-        existing = list_names(service, drive_cat)
+        existing = list_folder_files(service, drive_cat)
         for file_path in sorted(p for p in cat_dir.iterdir() if p.is_file()):
-            if file_path.name in existing:
+            # Skip only when a same-named remote file has the same size;
+            # a size mismatch means the local file changed since upload.
+            if file_path.name in existing and (
+                    existing[file_path.name] is None
+                    or existing[file_path.name] == file_path.stat().st_size):
                 counts["skipped"] += 1
                 continue
             try:
-                media = MediaFileUpload(str(file_path), resumable=True)
+                media = MediaFileUpload(str(file_path), resumable=True,
+                                        chunksize=8 * 1024 * 1024)
                 service.files().create(
                     body={"name": file_path.name, "parents": [drive_cat]},
                     media_body=media, fields="id").execute()

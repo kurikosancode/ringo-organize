@@ -1,7 +1,8 @@
 # Ringo Screenshot Organizer
 
-Sorts thousands of Android screenshots into **Duolingo / Anime /
-Mobile Legends / Memes / Others** folders on your PC — offline, free,
+Sorts thousands of Android screenshots (and videos) into category
+folders — Duolingo, Anime, Games, Films, Memes, YouTube, Facebook,
+TikTok, School/Code, Others — on your PC or phone, offline and free,
 originals untouched by default. See `PLAN.md` for the full design.
 
 ## Setup (one time)
@@ -15,30 +16,35 @@ python -m pip install -r requirements.txt
 python -m pip install rapidocr-onnxruntime
 ```
 
+**Linux:** the same commands with `python3` (plus `python3-tk` for the
+GUIs, and `ffmpeg` for video frame extraction). The `.bat` launchers
+below are Windows-only — on Linux run e.g. `python3 app_gui.py`,
+`python3 labeler_gui.py`, or `python3 organize.py <folder>` directly.
+Use a Python 3.10–3.12 venv for the torch wheels.
+
 ## Unified desktop app (recommended)
 
 Double-click **`Ringo Screenshot Organizer.bat`** on the Desktop — one
-window, four tabs: **Classify New** (embed + classify future folders
-with the trained model), **Label for Training** (swipe labeling into
-`labeled/`), **Review Cleanup** (manually organize `_Review` in place),
-and **Organizer (legacy)** (zero-shot batch sorter). The older Desktop
-shortcuts (`Ringo Labeler`, `Ringo Classify New`, `Ringo Review
-Cleanup`) still work and simply open this app on the matching tab.
+window, three tabs: **Classify** (embed + classify future folders
+with the trained model), **Train** (swipe labeling into `labeled/`,
+then retrain), and **Review** (manually organize `_Review` in place).
 
 ## GUI (easiest)
 
 Double-click **`Ringo Screenshot Organizer.bat`** on the Desktop
-(or run `python gui.py`). Pick your screenshots folder, choose
-Copy/Move + options, press **Run Organizer**, and watch the log +
-progress bar. **Open Output Folder** / **Open report.csv** /
-**Edit config.yaml** buttons are included. The GUI runs the same CLI
-as a subprocess, so **Cancel** stops a run cleanly.
+(or run `python app_gui.py`). In the **Classify** tab, pick your
+screenshots folder and output, press **Classify Folder**, and watch
+the log + progress bar. The old standalone `gui.py` (zero-shot sorter)
+is retired — zero-shot batch runs are still available via the
+`organize.py` CLI below. GUI work runs as cancellable subprocesses,
+so **Cancel** stops a run cleanly.
 
 ## V3: few-shot personalization (categories + your labels)
 
-Taxonomy (9): Duolingo, Anime, Mobile Legends, Memes, **YouTube,
-Facebook, TikTok, School/Code**, Others. Precedence: app UI dominates →
-app category; content fills the frame → content category.
+Taxonomy (10): Duolingo, Anime, **Games** (Mobile Legends + other games),
+**Films**, Memes, YouTube, Facebook, TikTok, School/Code, Others.
+Precedence: app UI dominates → app category; content fills the frame →
+content category.
 
 ```powershell
 python make_label_set.py                      # mine label_pool/ (611 candidates)
@@ -103,7 +109,8 @@ Output:
 
 ```
 sorted/
-  Duolingo/  Anime/  Mobile Legends/  Memes/  Others/
+  Duolingo/  Anime/  Games/  Films/  Memes/  YouTube/  Facebook/
+  TikTok/  "School and Code"/  Others/
   _Review/            <- unsure images, skim these and move misfiles by hand
   report.csv          <- every file: predicted label, confidence, scores, reason
   .organizer_cache.json
@@ -158,9 +165,10 @@ python tests/test_organizer.py
 - Expected accuracy: Duolingo ~95%, Mobile Legends ~90%, Anime ~85%,
   Memes ~75–85%. The `_Review/` folder + `report.csv` exist precisely so
   mistakes are visible, not silent.
-- Biggest remaining lever if you want more: **few-shot personalization** —
-  label ~30–50 screenshots/category and train a small head on CLIP
-  embeddings (learns *your* screens). Not built yet; see `PLAN.md`.
+- **Few-shot personalization is built** (V7 model shipped): label
+  ~25–45 screenshots/category and `train_fewshot.py` trains a small head
+  on CLIP embeddings (learns *your* screens), adopted only if it beats
+  zero-shot on held-out folds. See `PLAN.md`.
 - Speed on CPU: roughly 0.1–0.3 s/image → 10,000 images ≈ 15–45 min.
   Progress is shown, and the cache lets an interrupted run resume.
 - Exact-duplicate screenshots are reported as `duplicate` and only the

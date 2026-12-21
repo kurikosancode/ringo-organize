@@ -20,19 +20,23 @@ chosen output folder are never touched.
 from __future__ import annotations
 
 import csv
+import json
 import shutil
 import sys
 from pathlib import Path
 
 try:
     import tkinter as tk
-    from tkinter import messagebox, ttk
+    from tkinter import messagebox, simpledialog, ttk
 except Exception as exc:  # pragma: no cover
     raise SystemExit(f"Tkinter unavailable: {exc}")
 
 from PIL import Image, ImageOps, ImageTk
 
+from theme import FONT_MONO, apply_theme
+
 PROJECT_DIR = Path(__file__).resolve().parent
+UI_FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
 
 # key, category-folder, button label
 ACTIONS = [
@@ -45,6 +49,7 @@ ACTIONS = [
     ("7", "TikTok", "7 TikTok"),
     ("8", "School and Code", "8 School"),
     ("9", "Films", "9 Films"),
+    ("v", "Video Diary", "V Video Diary"),
     ("o", "Others", "O Others"),
     ("t", "_Trash", "T Trash"),
 ]
@@ -115,6 +120,35 @@ def load_review_items(output_dir: Path):
     return items, rows
 
 
+def worst_in_category_items(output_dir: Path, rows: list[dict],
+                            category_folder: str, limit: int = 50):
+    """Lowest-confidence files already filed in ``category_folder``.
+
+    ``category_folder`` is a folder name (e.g. "School and Code"), matching
+    the ``folder`` column written to report.csv. Returns (path, row) pairs
+    sorted by confidence ascending — the most likely misfiles first.
+    """
+    scored = []
+    seen = set()
+    for row in rows:
+        if row.get("folder") != category_folder:
+            continue
+        name = row.get("filename", "")
+        if not name or name in seen:
+            continue
+        path = output_dir / category_folder / name
+        if not path.is_file():
+            continue
+        seen.add(name)
+        try:
+            conf = float(row.get("confidence") or 1.0)
+        except ValueError:
+            conf = 1.0
+        scored.append((conf, path, row))
+    scored.sort(key=lambda item: item[0])
+    return [(path, row) for _conf, path, row in scored[:limit]]
+
+
 def destination_for(folder: Path, output_dir: Path, filename: str) -> Path:
     dest = output_dir / folder / filename
     if not dest.exists():
@@ -142,11 +176,15 @@ class ReviewApp:
         self.decisions = []
         self._photo = None
         self.mode = "review"  # "review" or "worst"
+        self.custom_folders = self._discover_folders()
 
         if not self._embedded:
+            # geometry/minsize only exist on a top-level window; when
+            # embedded in the unified app root is a Frame and calling
+            # them raised AttributeError, breaking the Review tab.
             self.root.title(f"Review Cleanup — {output_dir.name}")
-        self.root.geometry("1100x850")
-        self.root.minsize(900, 700)
+            self.root.geometry("1100x850")
+            self.root.minsize(900, 700)
         self._build_ui()
         self._rebuild_queue()
         self._show_current()
@@ -159,40 +197,50 @@ class ReviewApp:
         self.mode_var = tk.StringVar(value="review")
         mode_frame = ttk.Frame(top)
         mode_frame.pack(side="left", padx=4)
-        ttk.Label(mode_frame, text="Mode:").pack(side="left", padx=4)
-        ttk.Radiobutton(mode_frame, text="Review Queue", variable=self.mode_var,
-                        value="review", command=self._on_mode_change).pack(side="left", padx=4)
-        ttk.Radiobutton(mode_frame, text="Worst in Category", variable=self.mode_var,
-                        value="worst", command=self._on_mode_change).pack(side="left", padx=4)
+        self._mode_btns = {
+            "review": ttk.Button(mode_frame, text="Review Queue",
+                                 style="SegmentSelected.TButton",
+                                 command=lambda: self._set_mode("review")),
+            "worst": ttk.Button(mode_frame, text="Worst in Category",
+                                style="Segment.TButton",
+                                command=lambda: self._set_mode("worst")),
+        }
+        for btn in self._mode_btns.values():
+            btn.pack(side="left", padx=2)
         
         self.category_var = tk.StringVar(value="TikTok")
         self.category_combo = ttk.Combobox(mode_frame, textvariable=self.category_var,
-                                           width=18, state="readonly",
+                                           width=15, state="readonly",
                                            values=["TikTok", "Anime", "Games", "Memes", "YouTube", 
-                                                  "Facebook", "Duolingo", "Films", "School and Code", "Others"])
+                                                  "Facebook", "Duolingo", "Films", "Video Diary",
+                                                   "School and Code", "Others"])
         self.category_combo.pack(side="left", padx=8)
         self.category_combo.bind("<<ComboboxSelected>>", lambda _e: self._on_category_change())
         
         self.progress_var = tk.StringVar()
         ttk.Label(top, textvariable=self.progress_var,
-                  font=("Segoe UI", 11, "bold")).pack(side="right", padx=4)
+                  font=(UI_FONT, 11, "bold")).pack(side="right", padx=4)
         self.remaining_var = tk.StringVar()
         ttk.Label(top, textvariable=self.remaining_var).pack(side="right", padx=4)
 
         self.hint_var = tk.StringVar()
         ttk.Label(self.root, textvariable=self.hint_var,
-                  foreground="#444444").pack(pady=(2, 0))
+                  style="Muted.TLabel").pack(pady=(2, 0))
 
-        self.canvas = tk.Canvas(self.root, bg="#111111", highlightthickness=0)
+        self.canvas = tk.Canvas(self.root, bg="#111111", highlightthickness=1,
+                                highlightbackground="#3a4150",
+                                highlightcolor="#3a4150")
         self.canvas.pack(fill="both", expand=True, padx=8, pady=6)
         self.canvas.bind("<Configure>", lambda _e: self._render_image())
 
         self.filename_var = tk.StringVar()
         ttk.Label(self.root, textvariable=self.filename_var,
-                  font=("Consolas", 9)).pack()
+                  font=FONT_MONO).pack()
 
-        # Action buttons
-        grid = ttk.Frame(self.root, padding=8)
+        # Action dock (surface card pinned under the canvas)
+        dock = ttk.Frame(self.root, style="Surface.TFrame", padding=8)
+        dock.pack(fill="x", padx=8, pady=(0, 4))
+        grid = ttk.Frame(dock, padding=0)
         grid.pack(fill="x")
         for col in range(4):
             grid.columnconfigure(col, weight=1)
@@ -202,8 +250,19 @@ class ReviewApp:
                        command=lambda k=key: self._choose(k)).grid(
                            row=r, column=c, padx=4, pady=4, sticky="ew")
 
-        util = ttk.Frame(self.root, padding=(8, 0, 8, 8))
+        # Custom folders (persisted + discovered in the output folder):
+        # destinations outside the model's taxonomy, for manual filing.
+        self._custom_row = ttk.Frame(dock, padding=(0, 0, 0, 0))
+        self._custom_row.pack(fill="x")
+        if self.custom_folders:
+            ttk.Label(self._custom_row, text="More folders:").pack(side="left", padx=4)
+            for name in self.custom_folders:
+                self._add_custom_button(name)
+
+        util = ttk.Frame(dock, padding=(0, 0, 0, 0))
         util.pack(fill="x")
+        ttk.Button(util, text="＋ New Folder…",
+                   command=self._new_folder).pack(side="left", padx=4)
         ttk.Button(util, text="Enter Accept Model Guess",
                    command=self._accept_model).pack(side="left", padx=4)
         ttk.Button(util, text="L Leave in Review",
@@ -215,7 +274,7 @@ class ReviewApp:
             self.root,
             text=("This only reorganizes copies inside the selected sorted folder. "
                   "Trash means move to _Trash for later deletion — nothing is deleted here."),
-            foreground="#666666",
+            style="Muted.TLabel",
         ).pack(padx=8, pady=(0, 6))
 
         for key, _folder, _label in ACTIONS:
@@ -231,29 +290,96 @@ class ReviewApp:
         self.root.bind("<Escape>", lambda _e: self._quit())
         self.root.focus_set()
 
+    # ---------------------------------------------------- custom folders
+    def _custom_folders_path(self) -> Path:
+        return self.output_dir / ".review_folders.json"
+
+    def _discover_folders(self) -> list[str]:
+        """Folders usable as manual destinations beyond the model taxonomy.
+
+        Union of folders persisted from earlier sessions and any extra
+        top-level folders already inside the output (e.g. type folders
+        from classify_files.py or Video Diary from videos).
+        """
+        known = {folder for _k, folder, _l in ACTIONS} | {"_Review", "_frames"}
+        found: list[str] = []
+        try:
+            persisted = json.loads(self._custom_folders_path().read_text(
+                encoding="utf-8"))
+            if isinstance(persisted, list):
+                for name in persisted:
+                    if isinstance(name, str) and name and name not in known \
+                            and name not in found:
+                        found.append(name)
+        except (OSError, ValueError):
+            pass
+        if self.output_dir.is_dir():
+            for child in sorted(self.output_dir.iterdir()):
+                if child.is_dir() and child.name not in known \
+                        and not child.name.startswith(".") \
+                        and child.name not in found:
+                    found.append(child.name)
+        return found
+
+    def _save_custom_folders(self):
+        try:
+            self._custom_folders_path().write_text(
+                json.dumps(self.custom_folders, indent=2), encoding="utf-8")
+        except OSError:
+            pass  # buttons still work this session; persistence is best-effort
+
+    def _add_custom_button(self, name: str):
+        ttk.Button(self._custom_row, text=name,
+                   command=lambda n=name: self._choose_custom(n)).pack(
+                       side="left", padx=4, pady=2)
+
+    def _choose_custom(self, folder: str):
+        if self.index < len(self.items):
+            self._move_current(folder, folder)
+
+    def _new_folder(self):
+        name = simpledialog.askstring(
+            "New folder",
+            "Folder name (created in the sorted output, current file goes there):",
+            parent=self.root)
+        if not name:
+            return
+        name = Path(name.strip()).name.strip()
+        if not name or name.startswith("."):
+            return
+        (self.output_dir / name).mkdir(parents=True, exist_ok=True)
+        if name not in self.custom_folders:
+            if not hasattr(self, "_custom_row"):
+                return
+            self.custom_folders.append(name)
+            self._save_custom_folders()
+            if len(self.custom_folders) == 1:
+                ttk.Label(self._custom_row, text="More folders:").pack(
+                    side="left", padx=4)
+            self._add_custom_button(name)
+        if self.index < len(self.items):
+            self._move_current(name, name)
+
     def _rebuild_queue(self):
         """Rebuild the current queue based on mode."""
         if self.mode == "review":
             self.items = self.all_items
             self.remaining_var.set(f"{len(self.items)} in _Review")
-        else:  # worst mode
+        else:  # worst mode: audit files already filed in the chosen category
             cat = self.category_var.get()
-            # Find all items in _Review where predicted == cat, sort by confidence ascending
-            worst = []
-            for path, row in self.all_items:
-                if row.get("predicted") == cat:
-                    try:
-                        conf = float(row.get("confidence", "1.0"))
-                    except ValueError:
-                        conf = 1.0
-                    worst.append((conf, path, row))
-            worst.sort(key=lambda x: x[0])  # ascending confidence = worst first
-            self.items = [(path, row) for _, path, row in worst[:50]]  # top 50 worst
-            self.remaining_var.set(f"{len(self.items)} worst {self.category_var.get()} (of {len(worst)} total)")
+            self.items = worst_in_category_items(self.output_dir, self.rows, cat)
+            self.remaining_var.set(f"{len(self.items)} worst {cat}")
         self.index = 0
+
+    def _set_mode(self, mode: str):
+        self.mode_var.set(mode)
+        self._on_mode_change()
 
     def _on_mode_change(self):
         self.mode = self.mode_var.get()
+        for name, btn in getattr(self, "_mode_btns", {}).items():
+            btn.configure(style="SegmentSelected.TButton" if name == self.mode
+                          else "Segment.TButton")
         self.category_combo.config(state="readonly" if self.mode == "worst" else "disabled")
         self._rebuild_queue()
         self._show_current()
@@ -265,6 +391,9 @@ class ReviewApp:
 
     def _render_image(self):
         if self.index >= len(self.items):
+            # Queue finished/empty: redraw the completion text now that
+            # the canvas has its real size (it is centered on width).
+            self._show_current()
             return
         path, _row = self.items[self.index]
         w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
@@ -295,7 +424,7 @@ class ReviewApp:
             self.canvas.create_text(
                 w, h,
                 text=f"All {mode_label.lower()} handled.\nPress Q to save.",
-                fill="white", font=("Segoe UI", 16), justify="center")
+                fill="white", font=(UI_FONT, 16), justify="center")
             return
 
         path, row = self.items[self.index]
@@ -342,7 +471,7 @@ class ReviewApp:
         row["destination"] = str(dest)
         self.decisions.append({
             "filename": path.name,
-            "from_folder": "_Review",
+            "from_folder": previous["folder"] or path.parent.name,
             "to_folder": folder,
             "category": category,
             "previous_predicted": previous["predicted"],
@@ -391,7 +520,7 @@ class ReviewApp:
             if dest.exists():
                 # If the original name became free, restore it exactly.
                 target = path if not path.exists() else destination_for(
-                    "_Review", self.output_dir, path.name)
+                    path.parent.name, self.output_dir, path.name)
                 shutil.move(str(dest), str(target))
                 if target != path:
                     # Keep item pointing at the restored copy.
@@ -455,6 +584,7 @@ def main(argv=None) -> int:
         return 0
 
     root = tk.Tk()
+    apply_theme(root, dark=False)
     ReviewApp(root, output_dir, items, rows)
     root.mainloop()
     return 0
