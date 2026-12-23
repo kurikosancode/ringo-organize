@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -66,8 +67,19 @@ def main(argv=None) -> int:
 
     pending: list[tuple[Path, str]] = []
     seen: set[str] = set()
-    for path in images:
-        digest = file_hash(path)
+
+    def _safe_hash(p):
+        try:
+            return file_hash(p)
+        except OSError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        digests = list(pool.map(_safe_hash, images))
+    for path, digest in zip(images, digests):
+        if digest is None:
+            print(f"warning: skipping unreadable {path}", file=sys.stderr)
+            continue
         if digest in cache or digest in seen:
             continue
         seen.add(digest)

@@ -21,7 +21,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from desktop_utils import open_path
-from theme import CONSOLE_BG, CONSOLE_FG, FONT_MONO, labeled_entry
+from theme import CONSOLE_BG, CONSOLE_FG, FONT_MONO, labeled_entry, make_scrollable
 
 PROJECT_DIR = Path(__file__).resolve().parent
 EMBEDDINGS_PY = PROJECT_DIR / "embeddings.py"
@@ -33,6 +33,33 @@ TRASH_DIR = LABELED_DIR / "_Trash"
 
 PROGRESS_RE = re.compile(r"Embedding:\s+\d+%.*?(\d+)\s*/\s*(\d+)", re.DOTALL)
 COUNT_RE = re.compile(r"^\s*(\d+)\s*/\s*(\d+)\s*$")
+
+
+def newest_model_mtime() -> float:
+    mtimes = []
+    for path in PROJECT_DIR.glob("fewshot_model*.npz"):
+        try:
+            mtimes.append(path.stat().st_mtime)
+        except OSError:
+            pass
+    return max(mtimes) if mtimes else 0.0
+
+
+def count_labels_since(since_ts: float) -> int:
+    """Labeled files (excluding _Trash) newer than the given timestamp."""
+    if not LABELED_DIR.is_dir():
+        return 0
+    count = 0
+    for sub in LABELED_DIR.iterdir():
+        if sub.is_dir() and sub.name != "_Trash":
+            for f in sub.iterdir():
+                if f.is_file():
+                    try:
+                        if f.stat().st_mtime > since_ts:
+                            count += 1
+                    except OSError:
+                        pass
+    return count
 
 
 def default_model_path(now: datetime | None = None) -> Path:
@@ -88,8 +115,7 @@ class TrainApp:
         self.root.after(100, self._poll_queue)
 
     def _build_widgets(self):
-        frame = ttk.Frame(self.root, padding=14)
-        frame.pack(fill="both", expand=True)
+        frame = make_scrollable(self.root, padding=14)
         frame.columnconfigure(0, weight=1)
 
         next_row = labeled_entry(frame, 0, "New model file",
@@ -130,6 +156,15 @@ class TrainApp:
         ttk.Label(frame, textvariable=self.status_var, wraplength=760).grid(
             row=next_row, column=0, sticky="w", padx=6, pady=3)
         next_row += 1
+
+        fresh = count_labels_since(newest_model_mtime())
+        if fresh >= 25:
+            ttk.Label(frame,
+                      text=f"💡 {fresh} labels added since the last model "
+                           f"— retrain when ready.",
+                      style="Accent.TLabel").grid(
+                          row=next_row, column=0, sticky="w", padx=6, pady=2)
+            next_row += 1
 
         ttk.Label(frame, text="Log (validation table appears here)").grid(
             row=next_row, column=0, sticky="w", padx=6, pady=(6, 2))

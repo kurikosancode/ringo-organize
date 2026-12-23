@@ -34,6 +34,7 @@ except Exception as exc:  # pragma: no cover
 from PIL import Image, ImageOps, ImageTk
 
 from theme import FONT_MONO, apply_theme
+from video_frames import VIDEO_EXTENSIONS
 
 PROJECT_DIR = Path(__file__).resolve().parent
 UI_FONT = "Segoe UI" if sys.platform.startswith("win") else "DejaVu Sans"
@@ -175,7 +176,8 @@ class ReviewApp:
         self.history = []  # (path, dest, row, previous_values)
         self.decisions = []
         self._photo = None
-        self.mode = "review"  # "review" or "worst"
+        self._filmstrip_photos = []
+        self.mode = "review"  # "review" | "worst" | "dupes"
         self.custom_folders = self._discover_folders()
 
         if not self._embedded:
@@ -204,6 +206,9 @@ class ReviewApp:
             "worst": ttk.Button(mode_frame, text="Worst in Category",
                                 style="Segment.TButton",
                                 command=lambda: self._set_mode("worst")),
+            "dupes": ttk.Button(mode_frame, text="Near Duplicates",
+                                style="Segment.TButton",
+                                command=lambda: self._set_mode("dupes")),
         }
         for btn in self._mode_btns.values():
             btn.pack(side="left", padx=2)
@@ -254,10 +259,8 @@ class ReviewApp:
         # destinations outside the model's taxonomy, for manual filing.
         self._custom_row = ttk.Frame(dock, padding=(0, 0, 0, 0))
         self._custom_row.pack(fill="x")
-        if self.custom_folders:
-            ttk.Label(self._custom_row, text="More folders:").pack(side="left", padx=4)
-            for name in self.custom_folders:
-                self._add_custom_button(name)
+        for name in self.custom_folders:
+            self._add_custom_button(name)
 
         util = ttk.Frame(dock, padding=(0, 0, 0, 0))
         util.pack(fill="x")
@@ -329,9 +332,23 @@ class ReviewApp:
             pass  # buttons still work this session; persistence is best-effort
 
     def _add_custom_button(self, name: str):
-        ttk.Button(self._custom_row, text=name,
-                   command=lambda n=name: self._choose_custom(n)).pack(
-                       side="left", padx=4, pady=2)
+        # Wrapping 4-column grid (created lazily on first custom folder):
+        # many folders wrap onto more rows instead of clipping off the
+        # right edge of the dock.
+        if not hasattr(self, "_custom_grid"):
+            ttk.Label(self._custom_row, text="More folders:").pack(
+                anchor="w", padx=4, pady=(4, 1))
+            grid = ttk.Frame(self._custom_row, padding=0)
+            grid.pack(fill="x", padx=4, pady=(0, 4))
+            for c in range(4):
+                grid.columnconfigure(c, weight=1)
+            self._custom_grid = grid
+            self._custom_count = 0
+        r, c = divmod(self._custom_count, 4)
+        self._custom_count += 1
+        ttk.Button(self._custom_grid, text=name,
+                   command=lambda n=name: self._choose_custom(n)).grid(
+                       row=r, column=c, padx=4, pady=2, sticky="ew")
 
     def _choose_custom(self, folder: str):
         if self.index < len(self.items):
@@ -353,9 +370,6 @@ class ReviewApp:
                 return
             self.custom_folders.append(name)
             self._save_custom_folders()
-            if len(self.custom_folders) == 1:
-                ttk.Label(self._custom_row, text="More folders:").pack(
-                    side="left", padx=4)
             self._add_custom_button(name)
         if self.index < len(self.items):
             self._move_current(name, name)
@@ -365,11 +379,61 @@ class ReviewApp:
         if self.mode == "review":
             self.items = self.all_items
             self.remaining_var.set(f"{len(self.items)} in _Review")
+        elif self.mode == "dupes":
+            self.items = self._near_duplicate_items()
+            if self.items:
+                self.remaining_var.set(
+                    f"{len(self.items)} files in near-duplicate groups")
+            else:
+                self.remaining_var.set(
+                    "No near-duplicates found (files need cached embeddings "
+                    "— run embeddings.py on this folder first)")
         else:  # worst mode: audit files already filed in the chosen category
             cat = self.category_var.get()
             self.items = worst_in_category_items(self.output_dir, self.rows, cat)
             self.remaining_var.set(f"{len(self.items)} worst {cat}")
         self.index = 0
+
+    def _near_duplicate_items(self):
+        """Files in embedding near-duplicate groups (cosine >= 0.95).
+
+        Uses the shared embeddings cache (hash-keyed); files without a
+        cached embedding are skipped. Computes hashes for report files
+        that exist in this output — a few seconds on a full library.
+        """
+        try:
+            import numpy as np
+            from embeddings import load_cache
+            from find_near_duplicates import cluster_near_duplicates
+            from organize import file_hash
+            from train_fewshot import normalize_rows
+        except Exception:
+            return []
+        cache = load_cache(PROJECT_DIR / "embeddings_cache.npz")
+        if not cache:
+            return []
+        paths, rows, vecs, seen = [], [], [], set()
+        for row in self.rows:
+            dest = Path(row.get("destination") or "")
+            candidates = [dest, self.output_dir / row.get("folder", "")
+                          / row.get("filename", "")]
+            path = next((c for c in candidates if c.is_file()), None)
+            if path is None or path.name in seen or "_frames" in path.parts:
+                continue
+            try:
+                digest = file_hash(path)
+            except OSError:
+                continue
+            if digest in cache:
+                seen.add(path.name)
+                paths.append(path)
+                rows.append(row)
+                vecs.append(cache[digest])
+        if len(vecs) < 2:
+            return []
+        x = normalize_rows(np.array(vecs, dtype=np.float64))
+        groups, _pairs = cluster_near_duplicates(x, 0.95)
+        return [(paths[i], rows[i]) for group in groups for i in group]
 
     def _set_mode(self, mode: str):
         self.mode_var.set(mode)
@@ -389,6 +453,58 @@ class ReviewApp:
             self._rebuild_queue()
             self._show_current()
 
+    def _video_frame_files(self, path: Path) -> list[Path]:
+        """Preview frames for a video: cached _frames/<stem>/ from
+        classification, extracted on demand (same convention) if absent."""
+        frames_dir = self.output_dir / "_frames" / path.stem
+        frames = sorted(frames_dir.glob("*.jpg")) if frames_dir.is_dir() else []
+        if not frames:
+            try:
+                from video_frames import extract_frames
+                frames = extract_frames(path, frames_dir)
+            except Exception:
+                frames = []
+        return frames[:3]
+
+    def _render_video_strip(self, path: Path, w: int, h: int):
+        frames = self._video_frame_files(path)
+        self.canvas.delete("all")
+        if not frames:
+            self._filmstrip_photos = []
+            self.canvas.create_text(
+                w // 2, h // 2, fill="white", font=(UI_FONT, 14),
+                justify="center",
+                text="▶ video — no preview frames available")
+            return
+        thumbs = []
+        for frame_path in frames:
+            try:
+                with Image.open(frame_path) as im:
+                    thumbs.append(ImageOps.exif_transpose(im).convert("RGB").copy())
+            except Exception:
+                continue
+        if not thumbs:
+            self._filmstrip_photos = []
+            return
+        tile_h = max(h - 24, 50)
+        sized = []
+        for im in thumbs:
+            im.thumbnail((100000, tile_h))
+            sized.append(im)
+        total_w = sum(im.width for im in sized) + 12 * (len(sized) - 1)
+        if total_w > w - 24 and total_w > 0:
+            scale = (w - 24) / total_w
+            sized = [im.resize((max(int(im.width * scale), 1),
+                                max(int(im.height * scale), 1)))
+                     for im in sized]
+            total_w = sum(im.width for im in sized) + 12 * (len(sized) - 1)
+        self._filmstrip_photos = [ImageTk.PhotoImage(im) for im in sized]
+        x = (w - total_w) // 2
+        for photo, im in zip(self._filmstrip_photos, sized):
+            self.canvas.create_image(x + im.width // 2, h // 2, image=photo,
+                                     anchor="center")
+            x += im.width + 12
+
     def _render_image(self):
         if self.index >= len(self.items):
             # Queue finished/empty: redraw the completion text now that
@@ -398,6 +514,9 @@ class ReviewApp:
         path, _row = self.items[self.index]
         w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
         if w < 50 or h < 50 or not path.exists():
+            return
+        if path.suffix.lower() in VIDEO_EXTENSIONS:
+            self._render_video_strip(path, w, h)
             return
         try:
             with Image.open(path) as im:
@@ -412,7 +531,8 @@ class ReviewApp:
 
     def _show_current(self):
         total = len(self.items)
-        mode_label = "Review Queue" if self.mode == "review" else f"Worst {self.category_var.get()}"
+        mode_label = {"review": "Review Queue", "dupes": "Near Duplicates"}.get(
+            self.mode, f"Worst {self.category_var.get()}")
         self.remaining_var.set(f"{max(total - self.index, 0)} left in {mode_label}")
         if self.index >= total:
             self.canvas.delete("all")

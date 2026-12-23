@@ -9,6 +9,7 @@ Pillow==13.0.0
 PyYAML==6.0.5
 tqdm==4.70.2
 numpy==2.5.5
+pypdf==7.4.2
 # OCR keyword boost + meme-caption position detection (GUI enables by default).
 rapidocr-onnxruntime==1.2.3
 # Few-shot head training/eval (train_fewshot.py).

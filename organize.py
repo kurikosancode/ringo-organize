@@ -21,6 +21,7 @@ import hashlib
 import json
 import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from classifier import ClipClassifier, MockClassifier, OptionalOcr, decide
@@ -205,11 +206,18 @@ def main(argv=None) -> int:
     ocr_pending: list[tuple[int, Path, str]] = []  # cached CLIP, OCR not yet run
     results: list[dict | None] = [None] * len(images)
 
-    for idx, path in enumerate(images):
+    def _safe_hash(p):
         try:
-            digest = file_hash(path)
+            return file_hash(p), None
         except OSError as exc:
-            rows.append(_error_row(path, str(exc)))
+            return None, str(exc)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        hashes = list(pool.map(_safe_hash, images))
+
+    for idx, (path, (digest, hash_err)) in enumerate(zip(images, hashes)):
+        if hash_err is not None:
+            rows.append(_error_row(path, hash_err))
             counts["error"] += 1
             continue
         if digest in seen_hashes:

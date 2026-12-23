@@ -1,9 +1,10 @@
-# Ringo Screenshot Organizer
+# Ringo Organizer
 
 Sorts thousands of Android screenshots (and videos) into category
 folders — Duolingo, Anime, Games, Films, Memes, YouTube, Facebook,
 TikTok, School/Code, Others — on your PC or phone, offline and free,
-originals untouched by default. See `PLAN.md` for the full design.
+originals untouched by default. See `PLAN.md` for the full design and
+**`USER_GUIDE.md`** for step-by-step usage of both apps.
 
 ## Setup (one time)
 
@@ -24,14 +25,14 @@ Use a Python 3.10–3.12 venv for the torch wheels.
 
 ## Unified desktop app (recommended)
 
-Double-click **`Ringo Screenshot Organizer.bat`** on the Desktop — one
+Double-click **`Ringo Organizer.bat`** on the Desktop — one
 window, three tabs: **Classify** (embed + classify future folders
 with the trained model), **Train** (swipe labeling into `labeled/`,
 then retrain), and **Review** (manually organize `_Review` in place).
 
 ## GUI (easiest)
 
-Double-click **`Ringo Screenshot Organizer.bat`** on the Desktop
+Double-click **`Ringo Organizer.bat`** on the Desktop
 (or run `python app_gui.py`). In the **Classify** tab, pick your
 screenshots folder and output, press **Classify Folder**, and watch
 the log + progress bar. The old standalone `gui.py` (zero-shot sorter)

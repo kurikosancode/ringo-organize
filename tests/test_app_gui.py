@@ -17,7 +17,7 @@ class UnifiedAppTests(unittest.TestCase):
         root.withdraw()
         try:
             app = UnifiedApp(root, start_tab="classify")
-            self.assertEqual(len(app._segment_btns), 3)
+            self.assertEqual(len(app._segment_btns), len(TAB_LABELS))
             texts = [b.cget("text") for b in app._segment_btns.values()]
             self.assertEqual(texts, list(TAB_LABELS.values()))
             self.assertIsNotNone(app.classify_app)

@@ -222,6 +222,53 @@ def collect_sample_queue(extensions, source_dir: Path | None = None):
     return picked
 
 
+def collect_uncertain_queue(extensions, limit_focus: int = 300,
+                            source_dir: Path | None = None):
+    """Latest run's files by ascending decision margin (most uncertain
+    first) — labeling these teaches the model the most per example."""
+    from review_gui import latest_sorted_dir
+
+    base = Path(source_dir) if source_dir else latest_sorted_dir(PROJECT_DIR)
+    if base is None:
+        return []
+    report = base / "report.csv"
+    if not report.is_file():
+        return []
+    rows = list(csv.DictReader(report.open(newline="", encoding="utf-8")))
+    by_name = {}
+    for path in base.rglob("*"):
+        if path.is_file() and path.suffix.lower() in extensions \
+                and "_frames" not in path.parts:
+            by_name.setdefault(path.name, path)
+
+    def _num(row, key):
+        try:
+            return float(row.get(key) or 1.0)
+        except ValueError:
+            return 1.0
+
+    ranked = sorted(
+        (r for r in rows if r.get("filename")
+         and r.get("folder") not in ("", "_Trash")),
+        key=lambda r: (_num(r, "margin"), _num(r, "confidence")))
+    picked, seen = [], set()
+    for row in ranked:
+        name = row["filename"]
+        if name in seen:
+            continue
+        path = by_name.get(name)
+        if path is None or is_labeled(path):
+            continue
+        seen.add(name)
+        hint = (f"uncertain · {row.get('predicted', '?')} "
+                f"margin={row.get('margin', '?')} "
+                f"conf={row.get('confidence', '?')} · was {row.get('folder', '?')}")
+        picked.append((path, hint))
+        if len(picked) >= limit_focus:
+            break
+    return picked
+
+
 def collect_queue(mode: str, extensions):
     """Ordered candidate files for the given queue mode.
 
@@ -233,6 +280,8 @@ def collect_queue(mode: str, extensions):
         return collect_review_queue(extensions)
     if mode == "sample":
         return collect_sample_queue(extensions)
+    if mode == "uncertain":
+        return collect_uncertain_queue(extensions)
     items = []
     seen_names = set()
     for pool_name in POOL_DIRS:
@@ -330,11 +379,12 @@ class LabelerApp:
         self.queue_var = tk.StringVar(value=self.mode)
         ttk.Combobox(queue_bar, textvariable=self.queue_var, width=16,
                      state="readonly",
-                     values=["review", "sample", "memes", "all", "empty"]).pack(side="left", padx=4)
+                     values=["review", "sample", "uncertain", "memes", "all",
+                             "empty"]).pack(side="left", padx=4)
         ttk.Button(queue_bar, text="Rebuild Queue",
                    command=lambda: self._rebuild_queue(self.queue_var.get())).pack(side="left", padx=4)
         ttk.Label(queue_bar,
-                  text="review = latest _Review · sample = balanced picks from latest run",
+                  text="review = latest _Review · sample = balanced picks · uncertain = lowest margin first",
                   style="Muted.TLabel").pack(side="left", padx=6)
 
         top = ttk.Frame(self.root, padding=8)
@@ -515,7 +565,8 @@ def build_sheet(queue: list, out: Path, title: str, per_row=4, thumb_w=360, thum
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--queue", choices=["all", "memes", "review", "sample", "empty"],
+    parser.add_argument("--queue", choices=["all", "memes", "review", "sample",
+                                            "uncertain", "empty"],
                         default="all", help="memes = Meme/Anime/Films hard files; "
                                            "review = latest _Review (Memes/TikTok first); "
                                            "sample = balanced confidence sample from latest run; "

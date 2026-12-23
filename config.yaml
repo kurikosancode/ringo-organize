@@ -148,6 +148,59 @@ categories:
 # zero-shot) but NOT part of the image taxonomy above — no few-shot head,
 # no Android bundle entry. Add more personal video categories here, e.g.
 # Travel or Family, with prompts describing representative frames.
+# Content topics for classify_files.py tier-2 sorting of documents,
+# PDFs and presentations (keyword hits in filename + extracted text;
+# >=2 hits, or 1 in the filename, files into the topic subfolder).
+content_topics:
+  School:
+    - homework
+    - assignment
+    - lecture
+    - exam
+    - quiz
+    - thesis
+    - syllabus
+    - lesson plan
+    - reviewer
+    - activity sheet
+    - module
+    - midterm
+    - practicum
+    - internship
+  Work:
+    - resume
+    - curriculum vitae
+    - job application
+    - interview
+    - meeting minutes
+    - proposal
+    - contract
+    - cover letter
+    - job description
+  Finance:
+    - invoice
+    - receipt
+    - payment
+    - billing
+    - budget
+    - tax
+    - gcash
+    - maya
+    - bank statement
+    - loan
+    - payslip
+    - salary
+    - amortization
+  Personal:
+    - diary
+    - journal
+    - wishlist
+    - bucket list
+    - travel itinerary
+    - birthday
+    - wedding
+    - devotion
+
 video_categories:
   Video Diary:
     folder: Video Diary

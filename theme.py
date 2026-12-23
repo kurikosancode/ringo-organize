@@ -51,6 +51,15 @@ def palette(dark: bool) -> dict:
     return DARK if dark else LIGHT
 
 
+def human_bytes(n) -> str:
+    n = float(n or 0)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if n < 1024 or unit == "TiB":
+            return f"{n:.1f} {unit}" if unit != "B" else f"{int(n)} B"
+        n /= 1024
+    return f"{n:.1f} TiB"
+
+
 def labeled_entry(parent, row: int, text: str, var, browse_command=None,
                   columnspan: int = 1) -> int:
     """Modern form field: muted label above a full-width entry (+ Browse).
@@ -72,6 +81,69 @@ def labeled_entry(parent, row: int, text: str, var, browse_command=None,
     return row + 2
 
 
+_WHEEL_BOUND = False
+
+
+def _scroll_wheel(event):
+    if isinstance(event.widget, tk.Text):
+        return  # let log/console widgets scroll themselves
+    canvas = None
+    node = event.widget
+    while node is not None:
+        canvas = getattr(node, "_scroll_canvas", None)
+        if canvas is not None:
+            break
+        node = node.master
+    if canvas is None:
+        return
+    delta = getattr(event, "delta", 0) or 0
+    num = getattr(event, "num", 0) or 0
+    if delta > 0 or num == 4:
+        canvas.yview_scroll(-3, "units")
+    elif delta < 0 or num == 5:
+        canvas.yview_scroll(3, "units")
+
+
+def make_scrollable(parent, padding=0):
+    """Wrap a panel in a vertically scrollable frame.
+
+    Returns the inner frame to grid/pack widgets into. Mouse-wheel
+    scrolling is bound once globally and resolves the canvas from the
+    event widget's ancestry, so multiple panels coexist.
+    """
+    global _WHEEL_BOUND
+    container = ttk.Frame(parent)
+    container.pack(fill="both", expand=True)
+    try:
+        bg = parent.cget("background")
+    except Exception:
+        bg = "#f3f4f6"
+    canvas = tk.Canvas(container, highlightthickness=0, bg=bg)
+    scrollbar = ttk.Scrollbar(container, orient="vertical",
+                              command=canvas.yview)
+    canvas.configure(yscrollcommand=scrollbar.set)
+    canvas.pack(side="left", fill="both", expand=True)
+    scrollbar.pack(side="right", fill="y")
+    inner = ttk.Frame(canvas, padding=padding)
+    inner._scroll_canvas = canvas
+    window = canvas.create_window((0, 0), window=inner, anchor="nw")
+
+    def _on_resize(event):
+        canvas.itemconfig(window, width=event.width,
+                          height=max(event.height, inner.winfo_reqheight()))
+        canvas.configure(scrollregion=canvas.bbox("all"))
+
+    canvas.bind("<Configure>", _on_resize)
+    inner.bind("<Configure>",
+               lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
+    if not _WHEEL_BOUND:
+        canvas.bind_all("<MouseWheel>", _scroll_wheel)
+        canvas.bind_all("<Button-4>", _scroll_wheel)
+        canvas.bind_all("<Button-5>", _scroll_wheel)
+        _WHEEL_BOUND = True
+    return inner
+
+
 def apply_theme(root, dark: bool = False) -> dict:
     """(Re)configure all ttk styles for the given mode. Returns palette."""
     p = palette(dark)
@@ -88,6 +160,8 @@ def apply_theme(root, dark: bool = False) -> dict:
                     font=FONT_CAPTION)
     style.configure("MutedSurface.TLabel", background=p["surface"],
                     foreground=p["muted"], font=FONT_CAPTION)
+    style.configure("Accent.TLabel", background=p["bg"],
+                    foreground=p["accent"], font=FONT_BOLD)
     style.configure("Title.TLabel", background=p["bg"], foreground=p["text"],
                     font=FONT_TITLE)
 
@@ -133,6 +207,14 @@ def apply_theme(root, dark: bool = False) -> dict:
     style.map("TNotebook.Tab",
               background=[("selected", p["surface"]), ("active", p["surface"])],
               foreground=[("selected", p["text"]), ("active", p["text"])])
+
+    style.configure("Treeview", background=p["field"],
+                    foreground=p["field_text"], fieldbackground=p["field"],
+                    borderwidth=0, font=FONT)
+    style.configure("Treeview.Heading", background=p["surface_alt"],
+                    foreground=p["text"], font=FONT_BOLD)
+    style.map("Treeview", background=[("selected", p["accent"])],
+              foreground=[("selected", "#ffffff")])
 
     style.configure("TProgressbar", troughcolor=p["progress_trough"],
                     background=p["accent"], bordercolor=p["progress_trough"],

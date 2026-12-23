@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified Ringo Screenshot Organizer desktop app.
+"""Unified Ringo Organizer desktop app.
 
 Tabs:
   Classify  - embed + classify a new folder with the trained model (images + video)
@@ -17,6 +17,7 @@ from tkinter import messagebox, ttk
 from future_gui import FutureOrganizerApp
 from labeler_gui import LabelerApp, collect_review_queue, load_config
 from review_gui import ReviewApp, latest_sorted_dir, load_review_items
+from search_gui import SearchApp
 from settings_gui import SettingsDialog
 from theme import apply_theme
 from train_gui import TrainApp
@@ -27,6 +28,7 @@ TAB_LABELS = {
     "classify": "Classify",
     "train": "Train",
     "review": "Review",
+    "search": "Search",
 }
 
 
@@ -35,9 +37,9 @@ class UnifiedApp:
 
     def __init__(self, root: tk.Tk, start_tab: str = "classify"):
         self.root = root
-        self.root.title("Ringo Screenshot Organizer")
-        self.root.geometry("1100x850")
-        self.root.minsize(950, 720)
+        self.root.title("Ringo Organizer")
+        self.root.geometry("1100x1050")
+        self.root.minsize(950, 600)
 
         # Theme (light by default; toggle in header or Settings)
         self._theme = tk.StringVar(value="light")
@@ -47,7 +49,18 @@ class UnifiedApp:
         # Panels are stacked frames; segmented buttons raise the active one.
         header = ttk.Frame(root, padding=(14, 12, 14, 4))
         header.pack(fill="x")
-        ttk.Label(header, text="Ringo Screenshot Organizer",
+        try:
+            from PIL import Image as _PILImage, ImageTk as _ImageTk
+            _logo = _PILImage.open(Path(__file__).resolve().parent
+                                   / "assets" / "logo.png")
+            _logo.thumbnail((34, 34))
+            self._logo_photo = _ImageTk.PhotoImage(_logo)
+            ttk.Label(header, image=self._logo_photo).pack(
+                side="left", padx=(0, 8))
+            self.root.iconphoto(True, self._logo_photo)
+        except Exception:
+            pass  # logo is decorative; text title still shows
+        ttk.Label(header, text="Ringo Organizer",
                   style="Title.TLabel").pack(side="left")
         seg = ttk.Frame(header)
         seg.pack(side="left", padx=(18, 0))
@@ -104,6 +117,14 @@ class UnifiedApp:
         self.review_placeholder.grid(row=1, column=0, sticky="nsew")
         self.frames["review"] = review_frame
 
+        # --- Search tab ---
+        search_frame = ttk.Frame(content)
+        search_frame.grid(row=0, column=0, sticky="nsew")
+        search_frame.columnconfigure(0, weight=1)
+        search_frame.rowconfigure(0, weight=1)
+        self.search_app = SearchApp(search_frame)
+        self.frames["search"] = search_frame
+
         # (output_dir, report.csv mtime) of the Review tab's current
         # contents, or None when nothing has been loaded yet. The tab is
         # reloaded when this key changes (e.g. after a Classify run), so
@@ -145,8 +166,8 @@ class UnifiedApp:
     def _show_about(self):
         messagebox.showinfo(
             "About Ringo",
-            "Ringo Screenshot Organizer v0.7\n\n"
-            "Classify | Train | Review\n\n"
+            "Ringo Organizer v0.7\n\n"
+            "Classify | Train | Review | Search\n\n"
             "Built with Python, Tkinter, CLIP, and ONNX Runtime.",
         )
 
