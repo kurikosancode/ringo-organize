@@ -33,7 +33,7 @@ except Exception as exc:  # pragma: no cover
 
 from PIL import Image, ImageOps, ImageTk
 
-from theme import FONT_MONO, apply_theme
+from theme import FONT_MONO, apply_theme, make_scrollable
 from video_frames import VIDEO_EXTENSIONS
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -192,8 +192,11 @@ class ReviewApp:
         self._show_current()
 
     def _build_ui(self):
+        # Scrollable content: at small window heights the action dock
+        # used to clip off the bottom with no way to reach it.
+        parent = make_scrollable(self.root, padding=0)
         # Top bar with mode selector
-        top = ttk.Frame(self.root, padding=8)
+        top = ttk.Frame(parent, padding=8)
         top.pack(fill="x")
         
         self.mode_var = tk.StringVar(value="review")
@@ -222,28 +225,32 @@ class ReviewApp:
         self.category_combo.pack(side="left", padx=8)
         self.category_combo.bind("<<ComboboxSelected>>", lambda _e: self._on_category_change())
         
+        # Progress/remaining on their own row so the mode row never clips.
+        stats = ttk.Frame(parent)
+        stats.pack(fill="x", padx=8)
         self.progress_var = tk.StringVar()
-        ttk.Label(top, textvariable=self.progress_var,
+        ttk.Label(stats, textvariable=self.progress_var,
                   font=(UI_FONT, 11, "bold")).pack(side="right", padx=4)
         self.remaining_var = tk.StringVar()
-        ttk.Label(top, textvariable=self.remaining_var).pack(side="right", padx=4)
+        ttk.Label(stats, textvariable=self.remaining_var).pack(side="right", padx=4)
 
         self.hint_var = tk.StringVar()
-        ttk.Label(self.root, textvariable=self.hint_var,
+        ttk.Label(parent, textvariable=self.hint_var,
                   style="Muted.TLabel").pack(pady=(2, 0))
 
-        self.canvas = tk.Canvas(self.root, bg="#111111", highlightthickness=1,
+        self.canvas = tk.Canvas(parent, bg="#111111", height=320,
+                                highlightthickness=1,
                                 highlightbackground="#3a4150",
                                 highlightcolor="#3a4150")
         self.canvas.pack(fill="both", expand=True, padx=8, pady=6)
         self.canvas.bind("<Configure>", lambda _e: self._render_image())
 
         self.filename_var = tk.StringVar()
-        ttk.Label(self.root, textvariable=self.filename_var,
+        ttk.Label(parent, textvariable=self.filename_var,
                   font=FONT_MONO).pack()
 
         # Action dock (surface card pinned under the canvas)
-        dock = ttk.Frame(self.root, style="Surface.TFrame", padding=8)
+        dock = ttk.Frame(parent, style="Surface.TFrame", padding=8)
         dock.pack(fill="x", padx=8, pady=(0, 4))
         grid = ttk.Frame(dock, padding=0)
         grid.pack(fill="x")
@@ -266,6 +273,8 @@ class ReviewApp:
         util.pack(fill="x")
         ttk.Button(util, text="＋ New Folder…",
                    command=self._new_folder).pack(side="left", padx=4)
+        ttk.Button(util, text="Manage Folders…",
+                   command=self._manage_folders).pack(side="left", padx=4)
         ttk.Button(util, text="Enter Accept Model Guess",
                    command=self._accept_model).pack(side="left", padx=4)
         ttk.Button(util, text="L Leave in Review",
@@ -274,7 +283,7 @@ class ReviewApp:
         ttk.Button(util, text="Q Quit & Save", command=self._quit).pack(side="left", padx=4)
 
         ttk.Label(
-            self.root,
+            parent,
             text=("This only reorganizes copies inside the selected sorted folder. "
                   "Trash means move to _Trash for later deletion — nothing is deleted here."),
             style="Muted.TLabel",
@@ -295,30 +304,50 @@ class ReviewApp:
 
     # ---------------------------------------------------- custom folders
     def _custom_folders_path(self) -> Path:
-        return self.output_dir / ".review_folders.json"
+        # Project-level prefs (survives Clean Output, which wipes the
+        # sorted folder); the legacy output-local file is still read.
+        return PROJECT_DIR / ".review_folders.json"
+
+    def _load_custom_prefs(self):
+        """(custom list, hidden set) from project prefs + legacy output file."""
+        custom: list[str] = []
+        hidden: set[str] = set()
+        for path in (self._custom_folders_path(),
+                     self.output_dir / ".review_folders.json"):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict):
+                names = data.get("custom") or []
+                hidden.update(str(x) for x in (data.get("hidden") or []))
+            elif isinstance(data, list):
+                names = data
+            else:
+                continue
+            for name in names:
+                if isinstance(name, str) and name and name not in custom:
+                    custom.append(name)
+        return custom, hidden
 
     def _discover_folders(self) -> list[str]:
         """Folders usable as manual destinations beyond the model taxonomy.
 
-        Union of folders persisted from earlier sessions and any extra
-        top-level folders already inside the output (e.g. type folders
-        from classify_files.py or Video Diary from videos).
+        Union of persisted custom folders and any extra top-level
+        folders already inside the output (e.g. type folders from
+        classify_files.py or Video Diary from videos), minus hidden.
         """
         known = {folder for _k, folder, _l in ACTIONS} | {"_Review", "_frames"}
+        persisted, self._hidden_folders = self._load_custom_prefs()
         found: list[str] = []
-        try:
-            persisted = json.loads(self._custom_folders_path().read_text(
-                encoding="utf-8"))
-            if isinstance(persisted, list):
-                for name in persisted:
-                    if isinstance(name, str) and name and name not in known \
-                            and name not in found:
-                        found.append(name)
-        except (OSError, ValueError):
-            pass
+        for name in persisted:
+            if name not in known and name not in self._hidden_folders \
+                    and name not in found:
+                found.append(name)
         if self.output_dir.is_dir():
             for child in sorted(self.output_dir.iterdir()):
                 if child.is_dir() and child.name not in known \
+                        and child.name not in self._hidden_folders \
                         and not child.name.startswith(".") \
                         and child.name not in found:
                     found.append(child.name)
@@ -327,7 +356,10 @@ class ReviewApp:
     def _save_custom_folders(self):
         try:
             self._custom_folders_path().write_text(
-                json.dumps(self.custom_folders, indent=2), encoding="utf-8")
+                json.dumps({"custom": self.custom_folders,
+                            "hidden": sorted(
+                                getattr(self, "_hidden_folders", set()))},
+                           indent=2), encoding="utf-8")
         except OSError:
             pass  # buttons still work this session; persistence is best-effort
 
@@ -353,6 +385,129 @@ class ReviewApp:
     def _choose_custom(self, folder: str):
         if self.index < len(self.items):
             self._move_current(folder, folder)
+
+    def _rebuild_custom_buttons(self):
+        for child in list(self._custom_row.winfo_children()):
+            child.destroy()
+        for attr in ("_custom_grid", "_custom_count"):
+            if hasattr(self, attr):
+                delattr(self, attr)
+        for name in self.custom_folders:
+            self._add_custom_button(name)
+
+    def _manage_folders(self):
+        """Add / rename / remove custom destination folders.
+
+        Rename also renames the folder inside this output (and updates
+        report rows in memory, saved on quit). Remove only hides the
+        button — files/folders on disk are untouched.
+        """
+        dlg = tk.Toplevel(self.root)
+        dlg.title("Manage custom folders")
+        dlg.geometry("540x430")
+        try:
+            dlg.transient(self.root.winfo_toplevel())
+        except Exception:
+            pass
+        frame = ttk.Frame(dlg, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(
+            frame,
+            text="Destination buttons in Review. Rename renames the folder "
+                 "in this output too; Remove only hides the button.",
+            style="Muted.TLabel", wraplength=480, justify="left").pack(
+                     anchor="w", pady=(0, 8))
+        listbox = tk.Listbox(frame, height=12)
+        listbox.pack(fill="both", expand=True)
+
+        def refresh():
+            listbox.delete(0, "end")
+            for name in self.custom_folders:
+                listbox.insert("end", name)
+
+        def selected_name():
+            sel = listbox.curselection()
+            return self.custom_folders[sel[0]] if sel else None
+
+        def do_rename():
+            old = selected_name()
+            if not old:
+                return
+            new = simpledialog.askstring(
+                "Rename folder", "New folder name:", initialvalue=old,
+                parent=dlg)
+            if not new:
+                return
+            new = Path(new.strip()).name.strip()
+            if not new or new == old or new.startswith("."):
+                return
+            old_path = self.output_dir / old
+            new_path = self.output_dir / new
+            if new_path.exists():
+                messagebox.showerror("Drive Manager",
+                                     f"Folder already exists: {new}",
+                                     parent=dlg)
+                return
+            if old_path.is_dir():
+                try:
+                    shutil.move(str(old_path), str(new_path))
+                except OSError as exc:
+                    messagebox.showerror("Drive Manager",
+                                         f"Rename failed: {exc}", parent=dlg)
+                    return
+            idx = self.custom_folders.index(old)
+            self.custom_folders[idx] = new
+            if new in self._hidden_folders:
+                self._hidden_folders.discard(new)
+            for row in self.rows:
+                if row.get("folder") == old:
+                    row["folder"] = new
+                    dest = str(row.get("destination") or "")
+                    dest = dest.replace(f"/{old}/", f"/{new}/") \
+                        .replace(f"\\{old}\\", f"\\{new}\\")
+                    row["destination"] = dest
+            self._save_custom_folders()
+            self._rebuild_custom_buttons()
+            refresh()
+            if new in self.custom_folders:
+                listbox.selection_set(self.custom_folders.index(new))
+
+        def do_remove():
+            name = selected_name()
+            if not name:
+                return
+            self.custom_folders.remove(name)
+            self._hidden_folders.add(name)
+            self._save_custom_folders()
+            self._rebuild_custom_buttons()
+            refresh()
+
+        def do_add():
+            new = simpledialog.askstring(
+                "New folder", "Folder name (created in this output):",
+                parent=dlg)
+            if not new:
+                return
+            new = Path(new.strip()).name.strip()
+            if not new or new.startswith("."):
+                return
+            (self.output_dir / new).mkdir(parents=True, exist_ok=True)
+            self._hidden_folders.discard(new)
+            if new not in self.custom_folders:
+                self.custom_folders.append(new)
+            self._save_custom_folders()
+            self._rebuild_custom_buttons()
+            refresh()
+
+        btns = ttk.Frame(frame)
+        btns.pack(fill="x", pady=(8, 0))
+        ttk.Button(btns, text="Rename…", command=do_rename).pack(side="left", padx=4)
+        ttk.Button(btns, text="Remove from list", command=do_remove).pack(
+            side="left", padx=4)
+        ttk.Button(btns, text="Add folder…", command=do_add).pack(side="left", padx=4)
+        ttk.Button(btns, text="Close", command=dlg.destroy,
+                   style="Accent.TButton").pack(side="right", padx=4)
+        refresh()
 
     def _new_folder(self):
         name = simpledialog.askstring(

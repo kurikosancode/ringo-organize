@@ -230,7 +230,7 @@ class SearchApp:
 def main() -> None:
     from theme import apply_theme
     root = tk.Tk()
-    root.title("Ringo Organizer — Search")
+    root.title("Ringo Sorter — Search")
     root.geometry("1000x700")
     apply_theme(root, dark=False)
     SearchApp(root)

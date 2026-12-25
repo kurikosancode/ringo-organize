@@ -1,8 +1,8 @@
-# Ringo Organizer + Drive Manager — User Guide
+# Ringo Sorter + Drive Manager — User Guide
 
 Two companion desktop apps (Linux Mint / Windows, offline-first):
 
-- **Ringo Organizer** (`~/projects/ringo-organize`) — sorts phone screenshots/videos/files on your
+- **Ringo Sorter** (`~/projects/ringo-organize`) — sorts phone screenshots/videos/files on your
   PC with CLIP AI into category folders, lets you review/search/retrain, and uploads to Drive.
 - **Drive Manager** (`~/projects/drive-manager`) — plans and executes Drive cleanup
   (audit → dry-run plan → execute → undo), routes uploads to accounts/folders, and
@@ -47,11 +47,11 @@ Drive ──▶ Drive Manager: audit → plan → preview → execute → undo (
 
 ---
 
-# Part 1 — Ringo Organizer
+# Part 1 — Ringo Sorter
 
 ## Launching
 
-- Desktop shortcut **Ringo Organizer** (Linux) / `app_gui.py` (`python3 app_gui.py`).
+- Desktop shortcut **Ringo Sorter** (Linux) / `app_gui.py` (`python3 app_gui.py`).
 - Always run it with the project venv so dependencies are found:
   `~/projects/ringo-organize/.venv/bin/python app_gui.py`
 - First real classification downloads the CLIP model (~600 MB, once); after that it is fully offline.
@@ -183,6 +183,7 @@ Pick an apply log → **Undo selected run…** restores trashed items and moves 
 ### Drive tab — see and tidy what's actually on Drive
 - **Directory tree** (from the latest audit inventory): top folders with file counts/sizes, second level expandable; loose root files grouped under `(root files)`. **Refresh Directory** reloads the newest inventory. Double-click a folder to use it as the sort root.
 - **Rename/Sort**: Folder + Pattern (Category + date + name / Date + name / Original / Sequential) + By year/month → **Generate Sort Plan** (dry-run CSV) → **Execute Sort Plan…** — metadata-only rename/move with an undo log. Re-running is idempotent.
+- **Shared-with-me folders:** tick **Include shared (Editor only)** to include other-owned files in a sort plan; execute capability-checks every file and skips Viewer-only ones (renaming originals affects the owner — the safe alternative is the *Shared-folder shortcuts* plan type, which mirrors shared folders as shortcuts in your own drive). Uploads into a shared folder work the same way: name it as the destination (Ringo unsorted destination or DM Local upload) — the bridge preflights write permission and refuses Viewer-only targets before uploading anything.
 
 ## Upload options & limits (`routing.yaml`)
 

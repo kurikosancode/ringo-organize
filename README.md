@@ -1,4 +1,4 @@
-# Ringo Organizer
+# Ringo Sorter
 
 Sorts thousands of Android screenshots (and videos) into category
 folders — Duolingo, Anime, Games, Films, Memes, YouTube, Facebook,
@@ -25,14 +25,14 @@ Use a Python 3.10–3.12 venv for the torch wheels.
 
 ## Unified desktop app (recommended)
 
-Double-click **`Ringo Organizer.bat`** on the Desktop — one
+Double-click **`Ringo Sorter.bat`** on the Desktop — one
 window, three tabs: **Classify** (embed + classify future folders
 with the trained model), **Train** (swipe labeling into `labeled/`,
 then retrain), and **Review** (manually organize `_Review` in place).
 
 ## GUI (easiest)
 
-Double-click **`Ringo Organizer.bat`** on the Desktop
+Double-click **`Ringo Sorter.bat`** on the Desktop
 (or run `python app_gui.py`). In the **Classify** tab, pick your
 screenshots folder and output, press **Classify Folder**, and watch
 the log + progress bar. The old standalone `gui.py` (zero-shot sorter)

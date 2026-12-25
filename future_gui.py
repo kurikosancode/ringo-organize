@@ -24,7 +24,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from desktop_utils import open_path
-from theme import CONSOLE_BG, CONSOLE_FG, FONT_MONO, apply_theme, human_bytes, labeled_entry, make_scrollable
+from theme import CONSOLE_BG, CONSOLE_FG, FONT_BOLD, FONT_MONO, apply_theme, human_bytes, labeled_entry, make_scrollable
 from dm_bridge import (
     build_drive_manager_command,
     build_local_upload_command,
@@ -309,12 +309,25 @@ class FutureOrganizerApp:
         options = ttk.LabelFrame(frame, text="Options", padding=8)
         options.grid(row=next_row, column=0, sticky="ew", pady=(8, 4))
         next_row += 1
+
+        def _section(title):
+            ttk.Label(options, text=title, font=FONT_BOLD).pack(
+                anchor="w", padx=4, pady=(8, 2))
+            ttk.Separator(options, orient="horizontal").pack(
+                fill="x", padx=4, pady=(0, 4))
+
+        _section("Sorting")
         ttk.Checkbutton(options, text="Dry run (report only; do not copy)",
                         variable=self.dry_run_var).pack(anchor="w", padx=4, pady=2)
         ttk.Checkbutton(options, text="Include videos (3 frames each, majority vote)",
                         variable=self.include_videos_var).pack(anchor="w", padx=4, pady=2)
         ttk.Checkbutton(options, text="Include other files (audio/documents/archives by type)",
                         variable=self.include_files_var).pack(anchor="w", padx=4, pady=2)
+        limit_row = ttk.Frame(options)
+        limit_row.pack(anchor="w", padx=4, pady=2)
+        ttk.Label(limit_row, text="Limit images (0 = all):").pack(side="left", padx=4)
+        ttk.Entry(limit_row, textvariable=self.limit_var, width=10).pack(side="left", padx=4)
+        _section("Drive upload")
         drive_row = ttk.Frame(options)
         drive_row.pack(fill="x", padx=4, pady=2)
         ttk.Checkbutton(drive_row, text="Upload to Google Drive after classifying",
@@ -337,6 +350,7 @@ class FutureOrganizerApp:
             "<<ComboboxSelected>>", lambda _e: self._refresh_drive_status())
         ttk.Label(dm_row, text="specific account for uploads (all categories)",
                   style="Muted.TLabel").pack(side="left", padx=6)
+        _section("Compression & naming")
         compress_row = ttk.Frame(options)
         compress_row.pack(fill="x", padx=4, pady=2)
         ttk.Label(compress_row, text="Video compression:").pack(side="left", padx=4)
@@ -359,6 +373,7 @@ class FutureOrganizerApp:
                    command=self._check_drive_integrity).pack(side="left", padx=6)
         ttk.Button(name_row, text="✎ Rename Drive Files",
                    command=self._rename_drive_files).pack(side="left", padx=4)
+        _section("Filters & layout")
         ttk.Label(options, text="Upload categories:", style="Muted.TLabel").pack(
             anchor="w", padx=4, pady=(6, 1))
         cat_grid = ttk.Frame(options)
@@ -403,11 +418,6 @@ class FutureOrganizerApp:
                   width=24).pack(side="left", padx=2)
         ttk.Label(unsorted_row, text="blank = Imports/<folder>",
                   style="Muted.TLabel").pack(side="left", padx=6)
-        limit_row = ttk.Frame(options)
-        limit_row.pack(anchor="w", padx=4, pady=2)
-        ttk.Label(limit_row, text="Limit images (0 = all):").pack(side="left", padx=4)
-        ttk.Entry(limit_row, textvariable=self.limit_var, width=10).pack(side="left", padx=4)
-
         ttk.Label(frame, textvariable=self.count_var).grid(
             row=next_row, column=0, sticky="w", padx=6, pady=3)
         next_row += 1
@@ -784,7 +794,7 @@ class FutureOrganizerApp:
             messagebox.showwarning("Unsafe folder",
                                    "Refusing to clean the project or input folder.")
             return
-        keep = {"report.csv", "review_decisions.csv"}
+        keep = {"report.csv", "review_decisions.csv", ".review_folders.json"}
         files = [p for p in output.rglob("*") if p.is_file()
                  and not (p.parent == output and p.name in keep)]
         if not files:
@@ -816,7 +826,7 @@ class FutureOrganizerApp:
 
     def _clean_worker(self, output: Path):
         import shutil as _shutil
-        keep = {"report.csv", "review_decisions.csv"}
+        keep = {"report.csv", "review_decisions.csv", ".review_folders.json"}
         count = total = 0
         try:
             for child in list(output.iterdir()):

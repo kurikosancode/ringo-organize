@@ -8,6 +8,7 @@ labeled/
 label_pool*/
 hard_pool/
 .organizer_cache.json
+.review_folders.json
 credentials.json
 drive_token.json
 android/.gradle/

@@ -10,14 +10,14 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="true"
-        android:label="Ringo Organizer"
+        android:label="Ringo Sorter"
         android:supportsRtl="true"
         android:theme="@style/Theme.Ringo">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="Ringo Organizer">
+            android:label="Ringo Sorter">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

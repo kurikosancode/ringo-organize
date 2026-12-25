@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified Ringo Organizer desktop app.
+"""Unified Ringo Sorter desktop app.
 
 Tabs:
   Classify  - embed + classify a new folder with the trained model (images + video)
@@ -37,7 +37,7 @@ class UnifiedApp:
 
     def __init__(self, root: tk.Tk, start_tab: str = "classify"):
         self.root = root
-        self.root.title("Ringo Organizer")
+        self.root.title("Ringo Sorter")
         self.root.geometry("1100x1050")
         self.root.minsize(950, 600)
 
@@ -60,7 +60,7 @@ class UnifiedApp:
             self.root.iconphoto(True, self._logo_photo)
         except Exception:
             pass  # logo is decorative; text title still shows
-        ttk.Label(header, text="Ringo Organizer",
+        ttk.Label(header, text="Ringo Sorter",
                   style="Title.TLabel").pack(side="left")
         seg = ttk.Frame(header)
         seg.pack(side="left", padx=(18, 0))
@@ -166,7 +166,7 @@ class UnifiedApp:
     def _show_about(self):
         messagebox.showinfo(
             "About Ringo",
-            "Ringo Organizer v0.7\n\n"
+            "Ringo Sorter v0.7\n\n"
             "Classify | Train | Review | Search\n\n"
             "Built with Python, Tkinter, CLIP, and ONNX Runtime.",
         )
