@@ -109,7 +109,7 @@ Three modes (segmented control):
 | U | Undo last move |
 | Q | Quit & save (`report.csv` updated, decisions logged) |
 
-Videos show as a 3-frame filmstrip. **＋ New Folder…** creates any custom folder (persisted via `.review_folders.json` + auto-discovered folders) and files the current item there — custom folders have no Drive routing rule, so they upload as *review* rows (not uploaded) until you add a rule in Drive Manager.
+Videos show as a 3-frame filmstrip. **＋ New Folder…** creates any custom folder (persisted via `.review_folders.json` + auto-discovered folders) and files the current item there — custom folders upload to `Share/<folder name>` on Drive (name-matched ones like BES/Camera merge into their existing Share subfolders; `_Trash` never uploads). **Manage Folders…** renames/removes/re-pins them.
 
 ## Search tab
 

@@ -120,6 +120,8 @@ def upload_option_flags(opts: dict | None) -> list[str]:
         flags += ["--max-run-gb", str(opts["max_run_gb"])]
     if opts.get("storage_limit_pct"):
         flags += ["--storage-limit-pct", str(opts["storage_limit_pct"])]
+    if opts.get("unrouted_target_prefix"):
+        flags += ["--unrouted-target-prefix", str(opts["unrouted_target_prefix"])]
     for acct, pct in (opts.get("account_limits_pct") or {}).items():
         flags += ["--account-limit-pct", f"{acct}:{pct}"]
     return flags
@@ -504,10 +506,15 @@ class FutureOrganizerApp:
                     if not var.get()]
         if not self.type_folders_var.get():
             disabled += TYPE_CATEGORIES
-        return build_upload_options(
+        opts = build_upload_options(
             disabled, self.skip_ext_var.get(), self.skip_cat_ext_var.get(),
             self.by_year_var.get(), self.by_month_var.get(),
             self.max_run_gb_var.get())
+        # Custom Review folders upload to Share/<Custom> instead of
+        # being dropped as review rows (explicit routing.yaml rules
+        # for name-matches like BES/Camera still win in the bridge).
+        opts["unrouted_target_prefix"] = "Share"
+        return opts
 
     def _validate(self):
         input_dir = Path(self.input_var.get().strip())
@@ -886,6 +893,16 @@ class FutureOrganizerApp:
             self._connect_drive()
             return
         local_bytes = folder_total_size(output)
+        _standard = set(UPLOAD_CATEGORIES) | set(TYPE_CATEGORIES) \
+            | {"_Review", "_Trash", "_frames"}
+        _custom_files = sum(
+            1 for child in output.iterdir()
+            if child.is_dir() and child.name not in _standard
+            for _p in child.rglob("*") if _p.is_file()) \
+            if output.is_dir() else 0
+        _custom_line = (f"Custom folders: {_custom_files} file(s) will upload "
+                        f"to Share/<folder> (name-matched ones merge into "
+                        f"existing Share folders).\n" if _custom_files else "")
         if not messagebox.askyesno(
                 "Save to Drive Manager?",
                 f"Upload {total} sorted files via Drive Manager?\n\n"
@@ -894,7 +911,8 @@ class FutureOrganizerApp:
                 f"Local size: ≈ {human_bytes(local_bytes)} "
                 f"(Drive total may be less after skips, compression, "
                 f"and already-uploaded files; the bridge prints an "
-                f"exact STORAGE_NOTICE per account.)\n\n"
+                f"exact STORAGE_NOTICE per account.)\n"
+                f"{_custom_line}\n"
                 "Destinations come from Drive Manager's routing.yaml; "
                 "already-uploaded files are skipped."):
             return
