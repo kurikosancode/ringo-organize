@@ -192,28 +192,29 @@ Final top-level structure of the **arnocodev `Share` folder** (file counts from 
 | Folder | Files | What's in it |
 |---|---|---|
 | `Codes/` | 13,370 | Cylab, Stuff, Coding_Projects, LeetCode Progress, Cybersecurity (folded in). Duplicate deps inside projects are intentional — excluded from dedupe |
-| `Memes/` | 3,356 | Meme images/videos (incl. former `Funny/`), loose files grouped by year, similar-scene bursts in `<date> - Memes (N files)` group folders |
-| `Anime/` | 2,659 | Anime screenshots/art (incl. Anime Reference, Anime SS kept as-is), loose screenshots grouped by year |
-| `_Duplicates_ToReview/` | 2,444 | Exact + visually-identical duplicate extras quarantined during cleanup (Editor can't trash others' files) — **delete these from the owner account (main) when ready** |
-| `Games/` | 2,010 | Games incl. Osu, Mobile Legends (renamed from Ml), MMR Squad; loose screenshots grouped by year |
-| `School/` | 1,737 | BulSU, BES, BES Projects, School, Laco, CP, Japanese, Laco Project, Print; loose top-level docs grouped by year |
+| `_Duplicates_ToReview/` | 3,344 | Exact + visually-identical duplicate extras quarantined during cleanup (Editor can't trash others' files) — **delete these from the owner account (main) when ready** |
+| `Memes/` | 3,107 | Meme images/videos (incl. former `Funny/`), loose files grouped by year, similar-scene bursts in `<date> - Memes (N files)` group folders |
+| `Anime/` | 2,558 | Anime screenshots/art (incl. Anime Reference, Anime SS kept as-is), loose screenshots grouped by year |
+| `Games/` | 1,975 | Games incl. Osu, Mobile Legends (renamed from Ml), MMR Squad; loose screenshots grouped by year |
+| `_Duplicates_ToReview (Phase1-2)/` | 1,800 | Earlier quarantine batch (Phase 1/2 extras), same deal — **delete from the owner account (main) when ready** |
+| `School/` | 1,595 | BulSU, BES, BES Projects, School, Laco, CP, Japanese, Laco Project, Print; loose top-level docs grouped by year |
 | `Files_by_Type/` | 1,077 | Type folders lifted from Unsorted (audio/docs/sheets/slides/code/archives/installers) |
-| `Edit/` | 1,066 | Archive (Old Edits), Assets (PS CC 2019, music/SFX), Projects (Edits/Edit Files), Captures, Icons, Thumbnail Ideas, ScreenRecord Low |
-| `Social/` | 917 | YouTube / Facebook / TikTok / Messenger screenshots, loose files grouped by year per app |
-| `Old/` | 713 | Camera, Standard Recordings, My Pictures, Old Random; `Old/Camera` loose photos grouped by year |
+| `Edit/` | 924 | Archive (Old Edits), Assets (PS CC 2019, music/SFX), Projects (Edits/Edit Files), Captures, Icons, Thumbnail Ideas, ScreenRecord Low |
+| `Social/` | 841 | YouTube / Facebook / TikTok / Messenger screenshots, loose files grouped by year per app |
 | `Memories/` | 669 | Camera, Travel, SoundRecorder, Remini, Trips, Food, Scenery, Kuya; `Memories/Camera` loose photos grouped by year |
+| `Old/` | 627 | Camera, Standard Recordings, My Pictures, Old Random; `Old/Camera` loose photos grouped by year |
 | `Unsorted/` | 467 | **Only `Ringo/_Review/` remains** — unsorted review files awaiting manual sorting in Ringo |
 | `Gym Progress/` | 321 | Loose files grouped by year |
-| `Personal/` | 219 | Ringo Others + Gina/really-random customs |
-| `Films/` | 199 | Live-action film/TV stills & clips (new), grouped by year |
-| `Duolingo/` | 147 | Duolingo screenshots (new), grouped by year |
-| `Moral Manual/` | 131 | Thumbnails (merged), Edit, Assets |
-| `Projects/` | 110 | TLE, MAPEH, Theo Images, Project, Laco Projects |
+| `Personal/` | 216 | Ringo Others + Gina/really-random customs |
+| `Films/` | 177 | Live-action film/TV stills & clips (new), grouped by year |
+| `Duolingo/` | 115 | Duolingo screenshots (new), grouped by year |
+| `Moral Manual/` | 113 | Thumbnails (merged), Edit, Assets |
 | `Phone Stuff/` | 109 | compressed vids + phone customs |
-| `Life Journal/` | 84 | Video diary + Important vids |
+| `Projects/` | 107 | TLE, MAPEH, Theo Images, Project, Laco Projects |
+| `Life Journal/` | 83 | Video diary + Important vids |
 | `Life Yearly Progress/` | 39 | 2025/2026 progress |
 | `Apk/` | 32 | Installers incl. Other Apps |
-| `Drawings/` | 30 | Drawing customs merged in |
+| `Drawings/` | 30 | Drawing customs merged in; loose drawings grouped by year |
 | `Schedule/` | 25 | Schedules + Yearly Plan |
 | `2026/` | 1 |  |
 
@@ -231,16 +232,22 @@ kept in the Share root itself as `Share/USER_GUIDE.md` (refreshed after each pha
   that share a hash. 2,520 extras (~1.6 GB) were trashed, or quarantined to
   `_Duplicates_ToReview/` when arnocodev (Editor) could not delete the owner's file.
 - **Similar scenes** (burst shots, near-identical frames, sequential-name bursts) were never
-  deleted — 2,724 files were grouped into 363 `<date> - <label> (N files)` subfolders inside
+  deleted — 2,723 files were grouped into 363 `<date> - <label> (N files)` subfolders inside
   their existing parent folder. Very large template clusters (>20 files, e.g. static game
   frames) are report-only in the visual clusters CSV.
+- **Pass 2 (borderline identical):** member-to-member pairs with a relaxed pixel gate
+  (MAD ≤6 when ≤1% of pixels differ, plus same-name-core matching) caught re-saved/
+  re-uploaded copies pass 1 spared — 904 more extras trashed/quarantined. `Games/Osu/`
+  skin internals are excluded (animation frames/assets repeat per skin by design), as
+  is `Codes/`. One poster-identical video pair kept on purpose: “Intro with sfx clip”
+  vs “Intro without sfx clip” differ in audio, not frames.
 - **By-year grouping:** loose files in `Memes/`, `Anime/`, `Games/`, `Social/*`, `Films/`,
-  `Duolingo/`, `Old/Camera/`, `Memories/Camera/`, loose `School/` docs, and `Gym Progress/`
+  `Duolingo/`, `Old/Camera/`, `Memories/Camera/`, loose `School/` docs, `Drawings/`, and `Gym Progress/`
   year corrections were moved into `<folder>/<year>/` using the **filename date first**
   (Drive createdTime is Dec 2026 for most files batch-uploaded this month, so it is only a
   fallback). Group folders and subject folders (Anime SS, Osu, institutions) were not split.
 - **Videos** were matched on poster frames + duration only (no frame sampling).
-- Still manual: delete `_Duplicates_ToReview/` from the owner (main) account when ready,
+- Still manual: delete both `_Duplicates_ToReview/` folders from the owner (main) account when ready,
   and sort the 467 files in `Unsorted/Ringo/_Review/` in Ringo Sorter.
 
 ## Upload options & limits (`routing.yaml`)
