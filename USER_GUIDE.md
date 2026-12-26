@@ -185,6 +185,41 @@ Pick an apply log → **Undo selected run…** restores trashed items and moves 
 - **Rename/Sort**: Folder + Pattern (Category + date + name / Date + name / Original / Sequential) + By year/month → **Generate Sort Plan** (dry-run CSV) → **Execute Sort Plan…** — metadata-only rename/move with an undo log. Re-running is idempotent.
 - **Shared-with-me folders:** tick **Include shared (Editor only)** to include other-owned files in a sort plan; execute capability-checks every file and skips Viewer-only ones (renaming originals affects the owner — the safe alternative is the *Shared-folder shortcuts* plan type, which mirrors shared folders as shortcuts in your own drive). Uploads into a shared folder work the same way: name it as the destination (Ringo unsorted destination or DM Local upload) — the bridge preflights write permission and refuses Viewer-only targets before uploading anything.
 
+### Share map — where everything is (after the Dec 2026 cleanup)
+
+Final top-level structure of the **arnocodev `Share` folder** (file counts from the post-cleanup audit):
+
+| Folder | Files | What's in it |
+|---|---|---|
+| `Codes/` | 13,370 | Cylab, Stuff, Coding_Projects, LeetCode Progress, Cybersecurity (folded in). Duplicate deps inside projects are intentional — excluded from dedupe |
+| `Memes/` | 3,688 | Meme images/videos (incl. former `Funny/` customs) |
+| `Anime/` | 3,448 | Anime screenshots/art (incl. Anime Reference) |
+| `Games/` | 2,392 | Games incl. Osu (1,894), ML, MMR Squad |
+| `School/` | 2,079 | BulSU, BES, BES Projects, School, Laco, CP, Japanese, Laco Project, Print |
+| `_Duplicates_ToReview/` | 1,800 | Exact-duplicate extras quarantined during cleanup (Editor can't trash others' files) — **delete these from the owner account (main) when ready** |
+| `Edit/` | 1,114 | Archive (Old Edits), Assets (PS CC 2019, music/SFX), Projects (Edits/Edit Files), Captures, Icons, Thumbnail Ideas, ScreenRecord Low |
+| `Files_by_Type/` | 1,077 | Type folders lifted from Unsorted (audio/docs/sheets/slides/code/archives/installers) |
+| `Old/` | 905 | Camera, Standard Recordings, My Pictures, Old Random |
+| `Memories/` | 756 | Camera, Travel, SoundRecorder, Remini, Trips, Food, Scenery, Kuya |
+| `Social/` | 1,227 | YouTube / Facebook / TikTok / Messenger screenshots |
+| `Unsorted/` | 467 | **Only `Ringo/_Review/` remains** — unsorted review files awaiting manual sorting in Ringo |
+| `Gym Progress/` | 321 | Loose files grouped by year |
+| `Personal/` | 242 | Ringo Others + Gina/really-random customs |
+| `Films/` | 234 | Live-action film/TV stills & clips (new) |
+| `Duolingo/` | 184 | Duolingo screenshots (new) |
+| `Moral Manual/` | 174 | Thumbnails (merged), Edit, Assets |
+| `Phone Stuff/` | 119 | compressed vids + phone customs |
+| `Projects/` | 117 | TLE, MAPEH, Theo Images, Project, Laco Projects |
+| `Life Journal/` | 86 | Video diary + Important vids |
+| `Life Yearly Progress/` | 41 | 2025/2026 progress |
+| `Apk/` | 35 | Installers incl. Other Apps |
+| `Drawings/` | 31 | Drawing customs merged in |
+| `Schedule/` | 25 | Schedules + Yearly Plan |
+
+Reports for every executed phase live in `drive-manager/reports/` (plan CSVs) and
+`drive-manager/logs/` (undo JSONLs: `drive_simplify_*.jsonl`, `rename_ringo_*.jsonl`),
+plus a `drive_organize_<date>.md` copy in the Drive `Share/` root.
+
 ## Upload options & limits (`routing.yaml`)
 
 Defaults live under `upload_options:` — both GUIs and the CLI read them; GUI/CLI flags win per run:
