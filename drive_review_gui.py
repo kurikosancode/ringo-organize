@@ -30,6 +30,7 @@ import csv
 import hashlib
 import json
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -119,15 +120,16 @@ _QUICK_KEYS = {}
 for _key, _dest, _label in QUICK_ACTIONS:
     _QUICK_KEYS[_dest] = _key
 
-# “More folders” grid: (button label, destination). Defaults always
-# show; inventory/custom destinations append short labels after them.
+# Folder picker defaults that always appear first in the searchable
+# list (short label -> destination). Everything else comes from the
+# inventory tree at scan time, minus auto-group folders (see
+# is_group_folder) — those are machine-made groupings, not labels.
 _MORE_DEFAULTS = [
     ("Memories", "Share/Memories"),
     ("Camera", "Share/Memories/Camera"),
     ("Edit", "Share/Edit"),
     ("Files_by_Type", "Share/Files_by_Type"),
     ("Old", "Share/Old"),
-    ("Old/Camera", "Share/Old/Camera"),
     ("Projects", "Share/Projects"),
     ("Drawings", "Share/Drawings"),
     ("Moral Manual", "Share/Moral Manual"),
@@ -139,15 +141,44 @@ _MORE_DEFAULTS = [
     ("Messenger", "Share/Social/Messenger"),
     ("_Review", "Share/Unsorted/Ringo/_Review"),
 ]
+_DEFAULT_FOLDER_DESTS = [dest for _label, dest in _MORE_DEFAULTS]
 
 
 def short_label(dest: str) -> str:
-    """Short button label for a Share path: strip the Share/ prefix
+    """Short label for a Share path: strip the Share/ prefix
     (e.g. Share/Social/YouTube -> Social/YouTube)."""
     dest = str(dest or "").strip("/")
     if dest.startswith("Share/"):
         return dest[len("Share/"):]
     return dest or "?"
+
+
+def last_segment(dest: str) -> str:
+    """Just the folder's own name (Share/Codes/Stuff -> Stuff)."""
+    return str(dest or "").rstrip("/").split("/")[-1] or "?"
+
+
+def is_group_folder(path: str) -> bool:
+    """True for auto-made similar-scene group folders like
+    ``Share/Memes/2026-12-23 - Memes (9 files)`` — machine groupings,
+    not destination labels, so they stay out of the picker."""
+    name = str(path or "").rstrip("/").split("/")[-1]
+    return bool(re.search(r"\(\d+\s+files?\)\s*$", name, re.I))
+
+
+def folder_labels(destinations: list[str]) -> dict[str, str]:
+    """destination -> display label: just the last segment, unless
+    two folders share that name, in which case show the path without
+    the Share/ prefix to disambiguate (Codes/Stuff vs School/Stuff)."""
+    counts: dict[str, int] = {}
+    for dest in destinations:
+        seg = last_segment(dest)
+        counts[seg] = counts.get(seg, 0) + 1
+    labels = {}
+    for dest in destinations:
+        seg = last_segment(dest)
+        labels[dest] = short_label(dest) if counts.get(seg, 0) > 1 else seg
+    return labels
 
 
 def display_name(item: dict) -> str:
@@ -269,28 +300,37 @@ def match_items(items: list[dict], rows: list[dict],
 
 def destinations_from_inventory(rows: list[dict],
                                 custom: list[str] | None = None) -> list[str]:
-    """Share destinations of depth <=2 (tops + one level of subjects)."""
+    """Share destinations for the picker: defaults first, then real
+    folders down to depth 3 below Share (Codes/Stuff, School/BulSU/DSA),
+    excluding _Trash, quarantine folders, the stray Share/2026 folder,
+    auto-made group folders (``(N files)``), and deep vendor internals
+    (node_modules/.bin etc. would flood the search)."""
     found = []
-    seen = set(DEFAULT_DESTINATIONS)
-    for dest in DEFAULT_DESTINATIONS:
-        found.append(dest)
+    seen = set()
+    for dest in DEFAULT_DESTINATIONS + _DEFAULT_FOLDER_DESTS:
+        if dest not in seen and not is_group_folder(dest):
+            seen.add(dest)
+            found.append(dest)
     for r in rows:
         if (r.get("mimeType") or "") != "application/vnd.google-apps.folder":
             continue
         path = str(r.get("path") or "").lstrip("/")
         parts = path.split("/")
-        if not path.startswith("Share/") or len(parts) > 3:
+        if not path.startswith("Share/") or len(parts) < 2 or len(parts) > 4:
             continue
         if parts[1].startswith("_Duplicates") or parts[1] == "2026":
             continue
-        if dest_not_ok(path):
+        if any(seg in ("node_modules", ".git", ".firebase", "__pycache__",
+                       "dist", "build") for seg in parts):
+            continue
+        if dest_not_ok(path) or is_group_folder(path):
             continue
         if path not in seen:
             seen.add(path)
             found.append(path)
     for name in custom or []:
         dest = str(name or "").strip().strip("/")
-        if dest and dest not in seen:
+        if dest and dest not in seen and not is_group_folder(dest):
             seen.add(dest)
             found.append(dest)
     return found
@@ -578,30 +618,36 @@ class DriveReviewApp:
                        command=lambda d=_dest: self._assign_quick(d)).grid(
                            row=r, column=c, padx=4, pady=3, sticky="ew")
 
-        more_box = ttk.Frame(quick_dock, padding=0)
-        more_box.pack(fill="x", pady=(4, 0))
-        ttk.Label(more_box, text="More:").pack(anchor="w", padx=4, pady=(0, 2))
-        # Fixed grid (like Review's action dock): pack(side="left")
-        # overflowed off the right edge once inventory folders were
-        # appended. Grid rows wrap; columns stretch evenly.
-        self._more_frame = ttk.Frame(more_box, padding=0)
-        self._more_frame.pack(fill="x")
-        for col in range(4):
-            self._more_frame.columnconfigure(col, weight=1)
-        self.more_btns: dict[str, ttk.Button] = {}
-        self._more_count = 0
-        for label, dest in _MORE_DEFAULTS:
-            self._add_more_button(label, dest)
-
-        dest_row = ttk.Frame(parent, padding=0)
-        dest_row.pack(fill="x", padx=8, pady=(0, 4))
-        ttk.Label(dest_row, text="Any folder:").pack(side="left", padx=4)
-        self.dest_combo = ttk.Combobox(dest_row, textvariable=self.dest_var,
-                                       width=52)
-        self.dest_combo.pack(side="left", fill="x", expand=True, padx=4)
-        ttk.Button(dest_row, text="＋ New…", command=self._new_destination).pack(side="left", padx=4)
-        ttk.Label(dest_row, text="type to filter · Enter assigns",
-                  style="Muted.TLabel").pack(side="left", padx=4)
+        # Searchable folder picker (replaces the More button grid):
+        # type to filter by short label, click a result or press
+        # Enter to assign. Labels are just the folder name (Stuff),
+        # full path only when two folders share a name.
+        pick_row = ttk.Frame(parent, padding=0)
+        pick_row.pack(fill="x", padx=8, pady=(2, 0))
+        ttk.Label(pick_row, text="Destination:").pack(side="left", padx=4)
+        self.dest_search_var = tk.StringVar()
+        search_entry = ttk.Entry(pick_row, textvariable=self.dest_search_var)
+        search_entry.pack(side="left", fill="x", expand=True, padx=4)
+        search_entry.bind("<KeyRelease>", lambda _e: self._refresh_folder_list())
+        search_entry.bind("<Return>", lambda _e: self._apply_folder_search())
+        ttk.Button(pick_row, text="＋ New…",
+                   command=self._new_destination).pack(side="left", padx=4)
+        self.dest_current_var = tk.StringVar(value="(no folder chosen)")
+        self.folder_list = tk.Listbox(parent, height=5, exportselection=False,
+                                      font=(UI_FONT, 10))
+        self.folder_list.pack(fill="x", padx=8, pady=(2, 0))
+        self.folder_list.bind("<<ListboxSelect>>",
+                              lambda _e: self._select_folder_result())
+        self.folder_list.bind("<Double-Button-1>",
+                              lambda _e: self._apply_folder_search())
+        self.folder_list.bind("<Return>", lambda _e: self._apply_folder_search())
+        ttk.Label(parent, textvariable=self.dest_current_var,
+                  style="Muted.TLabel").pack(anchor="w", padx=8, pady=(0, 4))
+        self._folder_dests: list[str] = []
+        self._folder_labels: dict[str, str] = {}
+        self._dest_by_label: dict[str, str] = {}
+        self._set_destinations(list(dict.fromkeys(
+            DEFAULT_DESTINATIONS + _DEFAULT_FOLDER_DESTS)))
 
         dock = ttk.Frame(parent, style="Surface.TFrame", padding=8)
         dock.pack(fill="x", padx=8, pady=(0, 4))
@@ -774,30 +820,94 @@ class DriveReviewApp:
                 self._assign_quick(dest)
                 return
 
-    def _add_more_button(self, label: str, dest: str):
-        r, c = divmod(self._more_count, 4)
-        ttk.Button(self._more_frame, text=label,
-                   command=lambda d=dest: self._assign_quick(d)).grid(
-                       row=r, column=c, padx=3, pady=2, sticky="ew")
-        self.more_btns[dest] = self._more_frame.winfo_children()[-1]
-        self._more_count += 1
+    # ------------------------------------------------------------ folder picker
+    def _set_destinations(self, destinations: list[str]):
+        """(Re)build the searchable folder list from a destination set."""
+        self._folder_dests = [d for d in destinations
+                              if not dest_not_ok(d) and not is_group_folder(d)]
+        self._folder_labels = folder_labels(self._folder_dests)
+        self._dest_by_label = {label: dest
+                               for dest, label in self._folder_labels.items()}
+        self._refresh_folder_list()
 
-    def _refresh_more_buttons(self, destinations: list[str]):
-        """Append short-label buttons for inventory/custom destinations
-        beyond the defaults (depth<=2 Share folders, no dup labels).
-        Buttons go into the wrapping 4-column grid, never off-edge."""
-        known_dests = set(self.more_btns)
-        known_labels = {short_label(d) for d in known_dests}
-        known_labels |= {short_label(d) for _k, d, _l in QUICK_ACTIONS}
-        for dest in destinations:
-            if dest in known_dests or dest_not_ok(dest):
+    def _add_destination(self, dest: str):
+        norm = str(dest or "").strip().strip("/")
+        if not norm or dest_not_ok(norm) or is_group_folder(norm):
+            return
+        if norm not in self._folder_dests:
+            self._folder_dests.append(norm)
+            self._folder_labels = folder_labels(self._folder_dests)
+            self._dest_by_label = {label: d
+                                   for d, label in self._folder_labels.items()}
+            self._refresh_folder_list()
+
+    def _refresh_folder_list(self):
+        query = self.dest_search_var.get().strip().lower()
+        self.folder_list.delete(0, "end")
+        shown = 0
+        for dest in self._folder_dests:
+            label = self._folder_labels.get(dest, short_label(dest))
+            haystack = f"{label} {short_label(dest)} {dest}".lower()
+            if query and query not in haystack:
                 continue
-            label = short_label(dest)
-            if label in known_labels:
-                continue
-            self._add_more_button(label, dest)
-            known_dests.add(dest)
-            known_labels.add(label)
+            self.folder_list.insert("end", label)
+            shown += 1
+            if shown >= 200:
+                break
+        if shown:
+            self.folder_list.selection_set(0)
+
+    def _selected_folder_dest(self) -> str:
+        sel = self.folder_list.curselection()
+        if not sel:
+            return ""
+        label = self.folder_list.get(sel[0])
+        return self._dest_by_label.get(label, "")
+
+    def _select_folder_result(self):
+        dest = self._selected_folder_dest()
+        if dest:
+            self.dest_var.set(dest)
+            self.dest_current_var.set(f"→ {short_label(dest)}")
+
+    def _apply_folder_search(self):
+        """Enter/click on a result: assign it and advance (move)."""
+        dest = self._selected_folder_dest()
+        if not dest:
+            # typed a full path / short label exactly? resolve it.
+            typed = self.dest_search_var.get().strip().strip("/")
+            if typed.startswith("Share/"):
+                dest = typed
+            else:
+                dest = self._dest_by_label.get(
+                    typed, "") or self._dest_by_label.get(
+                    f"Share/{typed}", "")
+        if dest:
+            self._assign_quick(dest)
+        else:
+            self.status_var.set(
+                "No folder matches — click a result or use ＋ New….")
+
+    def _sync_picker_for_current(self, dest: str):
+        """Show the current file's destination in the picker (search
+        cleared, entry selects it) without triggering a move."""
+        self.dest_var.set(dest)
+        label = self._folder_labels.get(dest)
+        if label is None:
+            self._add_destination(dest)
+            label = self._folder_labels.get(dest, short_label(dest))
+        self.dest_current_var.set(f"→ {short_label(dest)}")
+        try:
+            self.dest_search_var.set("")
+        except Exception:
+            pass
+        self._refresh_folder_list()
+        for i in range(self.folder_list.size()):
+            if self.folder_list.get(i) == label:
+                self.folder_list.selection_clear(0, "end")
+                self.folder_list.selection_set(i)
+                self.folder_list.activate(i)
+                break
 
     def _new_destination(self):
         name = simpledialog.askstring(
@@ -811,12 +921,8 @@ class DriveReviewApp:
         if dest not in self._custom_destinations:
             self._custom_destinations.append(dest)
             self._save_custom_destinations()
-        values = list(self.dest_combo.cget("values") or [])
-        if dest not in values:
-            values.append(dest)
-            self.dest_combo.configure(values=values)
-        self._refresh_more_buttons([dest])
-        self.dest_var.set(dest)
+        self._add_destination(dest)
+        self._sync_picker_for_current(dest)
 
     def _download_review(self):
         dm_dir = find_drive_manager_dir()
@@ -861,11 +967,7 @@ class DriveReviewApp:
             (f" · matched by ID/md5/name, {sum(1 for i in items if i['drive_id'])}"
              f"/{len(items)} matched" if items else ""))
         dests = destinations_from_inventory(rows, self._custom_destinations)
-        try:
-            self.dest_combo.configure(values=dests)
-        except Exception:
-            pass
-        self._refresh_more_buttons(dests)
+        self._set_destinations(dests)
         # start at the first undecided file
         self.index = next(
             (i for i, it in enumerate(items)
@@ -921,9 +1023,9 @@ class DriveReviewApp:
             self.match_var.set("NEW — no Drive original matched (will upload)")
         dec = self.decisions.get(item["rel"]) or {}
         if dec.get("destination"):
-            self.dest_var.set(dec["destination"])
+            self._sync_picker_for_current(dec["destination"])
         else:
-            self.dest_var.set(suggest_destination(item))
+            self._sync_picker_for_current(suggest_destination(item))
         self._render_current()
 
     def _render_current(self):
