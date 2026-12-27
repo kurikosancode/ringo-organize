@@ -5,6 +5,7 @@ Tabs:
   Classify  - embed + classify a new folder with the trained model (images + video)
   Train     - swipe-label queue + retrain model from labeled/
   Review    - worst-in-category viewer + _Review cleanup + settings
+  Drive Review - per-file assignment of downloaded Drive files to Share folders
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
 
+from drive_review_gui import DriveReviewApp
 from future_gui import FutureOrganizerApp
 from labeler_gui import LabelerApp, collect_review_queue, load_config
 from review_gui import ReviewApp, latest_sorted_dir, load_review_items
@@ -28,6 +30,7 @@ TAB_LABELS = {
     "classify": "Classify",
     "train": "Train",
     "review": "Review",
+    "drive": "Drive Review",
     "search": "Search",
 }
 
@@ -117,6 +120,14 @@ class UnifiedApp:
         self.review_placeholder.grid(row=1, column=0, sticky="nsew")
         self.frames["review"] = review_frame
 
+        # --- Drive Review tab ---
+        drive_frame = ttk.Frame(content)
+        drive_frame.grid(row=0, column=0, sticky="nsew")
+        drive_frame.columnconfigure(0, weight=1)
+        drive_frame.rowconfigure(0, weight=1)
+        self.drive_review_app = DriveReviewApp(drive_frame)
+        self.frames["drive"] = drive_frame
+
         # --- Search tab ---
         search_frame = ttk.Frame(content)
         search_frame.grid(row=0, column=0, sticky="nsew")
@@ -167,7 +178,7 @@ class UnifiedApp:
         messagebox.showinfo(
             "About Ringo",
             "Ringo Sorter v0.7\n\n"
-            "Classify | Train | Review | Search\n\n"
+            "Classify | Train | Review | Drive Review | Search\n\n"
             "Built with Python, Tkinter, CLIP, and ONNX Runtime.",
         )
 
