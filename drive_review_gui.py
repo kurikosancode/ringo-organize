@@ -578,17 +578,20 @@ class DriveReviewApp:
                        command=lambda d=_dest: self._assign_quick(d)).grid(
                            row=r, column=c, padx=4, pady=3, sticky="ew")
 
-        more_row = ttk.Frame(quick_dock, padding=0)
-        more_row.pack(fill="x", pady=(4, 0))
-        ttk.Label(more_row, text="More:").pack(side="left", padx=4)
-        self._more_frame = ttk.Frame(more_row, padding=0)
-        self._more_frame.pack(side="left", fill="x", expand=True)
+        more_box = ttk.Frame(quick_dock, padding=0)
+        more_box.pack(fill="x", pady=(4, 0))
+        ttk.Label(more_box, text="More:").pack(anchor="w", padx=4, pady=(0, 2))
+        # Fixed grid (like Review's action dock): pack(side="left")
+        # overflowed off the right edge once inventory folders were
+        # appended. Grid rows wrap; columns stretch evenly.
+        self._more_frame = ttk.Frame(more_box, padding=0)
+        self._more_frame.pack(fill="x")
+        for col in range(4):
+            self._more_frame.columnconfigure(col, weight=1)
         self.more_btns: dict[str, ttk.Button] = {}
+        self._more_count = 0
         for label, dest in _MORE_DEFAULTS:
-            btn = ttk.Button(self._more_frame, text=label,
-                             command=lambda d=dest: self._assign_quick(d))
-            btn.pack(side="left", padx=3, pady=2)
-            self.more_btns[dest] = btn
+            self._add_more_button(label, dest)
 
         dest_row = ttk.Frame(parent, padding=0)
         dest_row.pack(fill="x", padx=8, pady=(0, 4))
@@ -771,10 +774,19 @@ class DriveReviewApp:
                 self._assign_quick(dest)
                 return
 
+    def _add_more_button(self, label: str, dest: str):
+        r, c = divmod(self._more_count, 4)
+        ttk.Button(self._more_frame, text=label,
+                   command=lambda d=dest: self._assign_quick(d)).grid(
+                       row=r, column=c, padx=3, pady=2, sticky="ew")
+        self.more_btns[dest] = self._more_frame.winfo_children()[-1]
+        self._more_count += 1
+
     def _refresh_more_buttons(self, destinations: list[str]):
         """Append short-label buttons for inventory/custom destinations
-        beyond the defaults (depth<=2 Share folders, no dup labels)."""
-        known_dests = {d for d in self.more_btns}
+        beyond the defaults (depth<=2 Share folders, no dup labels).
+        Buttons go into the wrapping 4-column grid, never off-edge."""
+        known_dests = set(self.more_btns)
         known_labels = {short_label(d) for d in known_dests}
         known_labels |= {short_label(d) for _k, d, _l in QUICK_ACTIONS}
         for dest in destinations:
@@ -783,10 +795,7 @@ class DriveReviewApp:
             label = short_label(dest)
             if label in known_labels:
                 continue
-            btn = ttk.Button(self._more_frame, text=label,
-                             command=lambda d=dest: self._assign_quick(d))
-            btn.pack(side="left", padx=3, pady=2)
-            self.more_btns[dest] = btn
+            self._add_more_button(label, dest)
             known_dests.add(dest)
             known_labels.add(label)
 
