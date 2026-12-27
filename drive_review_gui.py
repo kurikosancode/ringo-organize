@@ -98,6 +98,62 @@ _KEYWORD_DESTINATIONS = [
     ("duolingo", "Share/Duolingo"),
 ]
 
+# Review-style quick destinations: (key, destination, button label).
+# Clicking one assigns that folder and advances — no scrolling a
+# 300-item list. The full Share tree stays in the combobox below.
+QUICK_ACTIONS = [
+    ("1", "Share/Duolingo", "1 Duolingo"),
+    ("2", "Share/Anime", "2 Anime"),
+    ("3", "Share/Games", "3 Games"),
+    ("4", "Share/Memes", "4 Memes"),
+    ("5", "Share/Social/YouTube", "5 YouTube"),
+    ("6", "Share/Social/Facebook", "6 Facebook"),
+    ("7", "Share/Social/TikTok", "7 TikTok"),
+    ("8", "Share/School", "8 School"),
+    ("9", "Share/Films", "9 Films"),
+    ("v", "Share/Life Journal", "V Life Journal"),
+    ("o", "Share/Personal", "O Personal"),
+    ("t", "_Trash", "T Trash"),
+]
+_QUICK_KEYS = {}
+for _key, _dest, _label in QUICK_ACTIONS:
+    _QUICK_KEYS[_dest] = _key
+
+# “More folders” grid: (button label, destination). Defaults always
+# show; inventory/custom destinations append short labels after them.
+_MORE_DEFAULTS = [
+    ("Memories", "Share/Memories"),
+    ("Camera", "Share/Memories/Camera"),
+    ("Edit", "Share/Edit"),
+    ("Files_by_Type", "Share/Files_by_Type"),
+    ("Old", "Share/Old"),
+    ("Old/Camera", "Share/Old/Camera"),
+    ("Projects", "Share/Projects"),
+    ("Drawings", "Share/Drawings"),
+    ("Moral Manual", "Share/Moral Manual"),
+    ("Gym Progress", "Share/Gym Progress"),
+    ("Phone Stuff", "Share/Phone Stuff"),
+    ("Apk", "Share/Apk"),
+    ("Schedule", "Share/Schedule"),
+    ("Codes", "Share/Codes"),
+    ("Messenger", "Share/Social/Messenger"),
+    ("_Review", "Share/Unsorted/Ringo/_Review"),
+]
+
+
+def short_label(dest: str) -> str:
+    """Short button label for a Share path: strip the Share/ prefix
+    (e.g. Share/Social/YouTube -> Social/YouTube)."""
+    dest = str(dest or "").strip("/")
+    if dest.startswith("Share/"):
+        return dest[len("Share/"):]
+    return dest or "?"
+
+
+def display_name(item: dict) -> str:
+    """Just the filename (no path), for the header line."""
+    return item.get("name") or Path(item.get("local_path") or "").name
+
 
 # ------------------------------------------------------------------ pure helpers
 
@@ -506,13 +562,43 @@ class DriveReviewApp:
         ttk.Label(parent, textvariable=self.match_var,
                   style="Muted.TLabel").pack(pady=(0, 2))
 
+        # Review-style destination dock: quick category buttons assign
+        # immediately (keys 1-9/V/O/T); "More folders" covers the rest
+        # of the Share tree by short label; the combobox remains as a
+        # typed fallback so nothing requires scrolling a huge list.
+        quick_dock = ttk.Frame(parent, style="Surface.TFrame", padding=8)
+        quick_dock.pack(fill="x", padx=8, pady=(0, 2))
+        quick_grid = ttk.Frame(quick_dock, padding=0)
+        quick_grid.pack(fill="x")
+        for col in range(4):
+            quick_grid.columnconfigure(col, weight=1)
+        for i, (_key, _dest, label) in enumerate(QUICK_ACTIONS):
+            r, c = divmod(i, 4)
+            ttk.Button(quick_grid, text=label,
+                       command=lambda d=_dest: self._assign_quick(d)).grid(
+                           row=r, column=c, padx=4, pady=3, sticky="ew")
+
+        more_row = ttk.Frame(quick_dock, padding=0)
+        more_row.pack(fill="x", pady=(4, 0))
+        ttk.Label(more_row, text="More:").pack(side="left", padx=4)
+        self._more_frame = ttk.Frame(more_row, padding=0)
+        self._more_frame.pack(side="left", fill="x", expand=True)
+        self.more_btns: dict[str, ttk.Button] = {}
+        for label, dest in _MORE_DEFAULTS:
+            btn = ttk.Button(self._more_frame, text=label,
+                             command=lambda d=dest: self._assign_quick(d))
+            btn.pack(side="left", padx=3, pady=2)
+            self.more_btns[dest] = btn
+
         dest_row = ttk.Frame(parent, padding=0)
         dest_row.pack(fill="x", padx=8, pady=(0, 4))
-        ttk.Label(dest_row, text="Destination folder:").pack(side="left", padx=4)
+        ttk.Label(dest_row, text="Any folder:").pack(side="left", padx=4)
         self.dest_combo = ttk.Combobox(dest_row, textvariable=self.dest_var,
                                        width=52)
         self.dest_combo.pack(side="left", fill="x", expand=True, padx=4)
         ttk.Button(dest_row, text="＋ New…", command=self._new_destination).pack(side="left", padx=4)
+        ttk.Label(dest_row, text="type to filter · Enter assigns",
+                  style="Muted.TLabel").pack(side="left", padx=4)
 
         dock = ttk.Frame(parent, style="Surface.TFrame", padding=8)
         dock.pack(fill="x", padx=8, pady=(0, 4))
@@ -552,6 +638,11 @@ class DriveReviewApp:
                                 insertbackground="#cfd6e4", font=FONT_MONO,
                                 highlightthickness=1, highlightcolor="#313844")
         self.log_text.pack(fill="x", padx=8, pady=(0, 8))
+        for key, _dest, _label in QUICK_ACTIONS:
+            if key.lower() == "t":
+                continue  # bound below as trash (nicer than move-to-_Trash)
+            self.root.bind(key, lambda _e, k=key: self._quick_key(k))
+            self.root.bind(key.upper(), lambda _e, k=key: self._quick_key(k))
         self.root.bind("<Return>", lambda _e: self._decide("move"))
         self.root.bind("t", lambda _e: self._decide("trash"))
         self.root.bind("T", lambda _e: self._decide("trash"))
@@ -665,6 +756,40 @@ class DriveReviewApp:
         from desktop_utils import open_path
         open_path(str(self._inbox()))
 
+    def _assign_quick(self, dest: str):
+        """Review-style button: assign this folder and advance.
+        Trash marks the file for trash/quarantine on execute."""
+        self.dest_var.set(dest)
+        if dest == "_Trash":
+            self._decide("trash")
+        else:
+            self._decide("move")
+
+    def _quick_key(self, key: str):
+        for k, dest, _label in QUICK_ACTIONS:
+            if k.lower() == str(key).lower():
+                self._assign_quick(dest)
+                return
+
+    def _refresh_more_buttons(self, destinations: list[str]):
+        """Append short-label buttons for inventory/custom destinations
+        beyond the defaults (depth<=2 Share folders, no dup labels)."""
+        known_dests = {d for d in self.more_btns}
+        known_labels = {short_label(d) for d in known_dests}
+        known_labels |= {short_label(d) for _k, d, _l in QUICK_ACTIONS}
+        for dest in destinations:
+            if dest in known_dests or dest_not_ok(dest):
+                continue
+            label = short_label(dest)
+            if label in known_labels:
+                continue
+            btn = ttk.Button(self._more_frame, text=label,
+                             command=lambda d=dest: self._assign_quick(d))
+            btn.pack(side="left", padx=3, pady=2)
+            self.more_btns[dest] = btn
+            known_dests.add(dest)
+            known_labels.add(label)
+
     def _new_destination(self):
         name = simpledialog.askstring(
             "New destination", "New Share folder path "
@@ -681,6 +806,7 @@ class DriveReviewApp:
         if dest not in values:
             values.append(dest)
             self.dest_combo.configure(values=values)
+        self._refresh_more_buttons([dest])
         self.dest_var.set(dest)
 
     def _download_review(self):
@@ -730,6 +856,7 @@ class DriveReviewApp:
             self.dest_combo.configure(values=dests)
         except Exception:
             pass
+        self._refresh_more_buttons(dests)
         # start at the first undecided file
         self.index = next(
             (i for i, it in enumerate(items)
@@ -776,10 +903,11 @@ class DriveReviewApp:
         decided = sum(1 for it in self.items if it["rel"] in self.decisions)
         self.progress_var.set(f"{self.index + 1} / {len(self.items)} · "
                               f"decided {decided}")
-        self.filename_var.set(f"{item['rel']}  ({human_bytes(item['size'])})")
+        self.filename_var.set(f"{display_name(item)}  ({human_bytes(item['size'])})")
         if item.get("drive_path"):
             self.match_var.set(
-                f"Drive: {item['drive_path']}  (matched by {item['match_kind']})")
+                f"Drive: {Path(item['drive_path']).name}  "
+                f"(matched by {item['match_kind']})")
         else:
             self.match_var.set("NEW — no Drive original matched (will upload)")
         dec = self.decisions.get(item["rel"]) or {}
