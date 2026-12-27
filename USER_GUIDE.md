@@ -191,39 +191,47 @@ Final top-level structure of the **arnocodev `Share` folder** (file counts from 
 
 | Folder | Files | What's in it |
 |---|---|---|
-| `Codes/` | 13,371 | Cylab, Stuff, Coding_Projects, LeetCode Progress, Cybersecurity (folded in). Duplicate deps inside projects are intentional — excluded from dedupe |
-| `_Duplicates_ToReview/` | 3,344 | Exact + visually-identical duplicate extras quarantined during cleanup (Editor can't trash others' files) — **delete these from the owner account (main) when ready** |
-| `Memes/` | 3,111 | Meme images/videos (incl. former `Funny/`), loose files grouped by year, similar-scene bursts in `<date> - Memes (N files)` group folders |
-| `Anime/` | 2,558 | Anime screenshots/art (incl. Anime Reference, Anime SS kept as-is), loose screenshots grouped by year |
-| `Games/` | 1,981 | Games incl. Osu, Mobile Legends (renamed from Ml), MMR Squad; loose screenshots grouped by year |
-| `_Duplicates_ToReview (Phase1-2)/` | 1,800 | Earlier quarantine batch (Phase 1/2 extras), same deal — **delete from the owner account (main) when ready** |
-| `School/` | 1,614 | BulSU, BES, BES Projects, School, Laco, CP, Japanese, Laco Project, Print; loose top-level docs grouped by year |
-| `Files_by_Type/` | 1,077 | Type folders lifted from Unsorted (audio/docs/sheets/slides/code/archives/installers) |
-| `Edit/` | 924 | Archive (Old Edits), Assets (PS CC 2019, music/SFX), Projects (Edits/Edit Files), Captures, Icons, Thumbnail Ideas, ScreenRecord Low; loose base files grouped by year |
-| `Social/` | 703 | YouTube / Facebook / TikTok / Messenger screenshots, loose files grouped by year per app |
-| `Memories/` | 673 | Camera, Travel, SoundRecorder, Remini, Trips, Food, Scenery, Kuya; `Memories/Camera` loose photos grouped by year |
-| `Old/` | 627 | Camera, Standard Recordings, My Pictures, Old Random; loose base files and `Old/Camera` grouped by year |
-| `Unsorted/` | 394 | **Only `Ringo/_Review/` remains** — unsorted review files awaiting manual sorting in Ringo |
-| `Gym Progress/` | 321 | Loose files grouped by year |
-| `Personal/` | 226 | Ringo Others + Gina/really-random customs; loose base files grouped by year |
-| `Films/` | 177 | Live-action film/TV stills & clips (new), grouped by year |
-| `Duolingo/` | 115 | Duolingo screenshots (new), grouped by year |
+| `Codes/` | 12,820 | Cylab, Stuff, Coding_Projects, LeetCode Progress, Cybersecurity (folded in). Duplicate deps inside projects are intentional — excluded from dedupe |
+| `Memes/` | 2,446 | Meme images/videos (incl. former `Funny/`), loose files grouped by year |
+| `Anime/` | 2,339 | Anime screenshots/art (incl. Anime Reference, Anime SS kept as-is), loose screenshots grouped by year |
+| `Games/` | 2,012 | Games incl. Osu, Mobile Legends (renamed from Ml), MMR Squad; loose screenshots grouped by year |
+| `School/` | 1,682 | BulSU, BES, BES Projects, School, Laco, CP, Japanese, Laco Project, Print; loose top-level docs grouped by year |
+| `Files_by_Type/` | 1,055 | Type folders lifted from Unsorted (audio/docs/sheets/slides/code/archives/installers) |
+| `Edit/` | 830 | Archive (Old Edits), Assets (PS CC 2019, music/SFX), Projects (Edits/Edit Files), Captures, Icons, Thumbnail Ideas, ScreenRecord Low; loose base files grouped by year |
+| `Memories/` | 735 | Camera, Travel, SoundRecorder, Remini, Trips, Food, Scenery, Kuya; `Memories/Camera` grouped by year |
+| `Social/` | 620 | YouTube / Facebook / TikTok / Messenger screenshots, grouped by year per app |
+| `Old/` | 605 | Camera, Standard Recordings, My Pictures, Old Random; grouped by year |
+| `Gym Progress/` | 342 | Grouped by year |
+| `Personal/` | 236 | Ringo Others + customs; loose base files grouped by year |
+| `Drawings/` | 158 | Drawing customs merged in; grouped by year |
+| `Phone Stuff/` | 132 | compressed vids + phone customs; loose base files grouped by year |
+| `Projects/` | 119 | TLE, MAPEH, Theo Images, Project, Laco Projects; loose base files grouped by year |
+| `Duolingo/` | 115 | Duolingo screenshots, grouped by year |
 | `Moral Manual/` | 113 | Thumbnails (merged), Edit, Assets; loose base files grouped by year |
-| `Phone Stuff/` | 113 | compressed vids + phone customs; loose base files grouped by year |
-| `Projects/` | 107 | TLE, MAPEH, Theo Images, Project, Laco Projects; loose base files grouped by year |
-| `Life Journal/` | 83 | Video diary + Important vids; loose base files grouped by year |
-| `Life Yearly Progress/` | 39 | 2025/2026 progress |
-| `Drawings/` | 30 | Drawing customs merged in; loose drawings grouped by year |
-| `Apk/` | 26 | Installers incl. Other Apps; loose base files grouped by year |
-| `Schedule/` | 25 | Schedules + Yearly Plan; loose base files grouped by year |
-| `2026/` | 1 |  |
+| `Films/` | 88 | Live-action film/TV stills & clips, grouped by year |
+| `Life Journal/` | 78 | Video diary + Important vids; loose base files grouped by year |
+| `Old But Bold/` | 56 | Folder created during Dec 27 Drive Review reassignment |
+| `Yearly Progress/` | 42 | Yearly progress files |
+| `Youtube SS/` | 33 | Created during Dec 27 Drive Review reassignment |
+| `Schedule/` | 24 | Schedules + Yearly Plan; loose base files grouped by year |
+| `MMR Squad/` | 23 | Created during Dec 27 Drive Review reassignment (top-level) |
+| `Text/` | 11 | Created during Dec 27 Drive Review reassignment |
+| `Laco Moments/` | 10 | Created during Dec 27 Drive Review reassignment |
+| `BES Moments/` | 8 | Created during Dec 27 Drive Review reassignment |
+| `YouTube Funny/` | 5 | Created during Dec 27 Drive Review reassignment |
+| `Buy/` | 4 | Created during Dec 27 Drive Review reassignment |
+| `Apk/` | 4 | Installers incl. Other Apps; loose base files grouped by year |
+| `Shitpost/` | 3 | Created during Dec 27 Drive Review reassignment |
+| `Personal Documents/` | 2 | Created during Dec 27 Drive Review reassignment |
+| `Random Downloads/` | 1 | Created during Dec 27 Drive Review reassignment |
+| `YouTube Channel/` | 1 | Created during Dec 27 Drive Review reassignment |
 
 Reports for every executed phase live in `drive-manager/reports/` (plan CSVs) and
 `drive-manager/logs/` (undo JSONLs: `drive_simplify_*.jsonl`, `rename_ringo_*.jsonl`),
 plus a `drive_organize_<date>.md` copy in the Drive `Share/` root. This guide is also
 kept in the Share root itself as `Share/USER_GUIDE.md` (refreshed after each phase).
 
-### Visual duplicates & grouping (Dec 26)
+### Visual duplicates & grouping (Dec 26–28)
 
 - **Whole-Share visual scan** (`drive-manager/src/visual_dupes.py`, reports
   `visual_share_2026-12-26*`): 16,548 image/video thumbnails hashed (pHash/dHash/color).
@@ -232,9 +240,11 @@ kept in the Share root itself as `Share/USER_GUIDE.md` (refreshed after each pha
   that share a hash. 2,520 extras (~1.6 GB) were trashed, or quarantined to
   `_Duplicates_ToReview/` when arnocodev (Editor) could not delete the owner's file.
 - **Similar scenes** (burst shots, near-identical frames, sequential-name bursts) were never
-  deleted — 2,724 files were grouped into 363 `<date> - <label> (N files)` subfolders inside
-  their existing parent folder. Very large template clusters (>20 files, e.g. static game
-  frames) are report-only in the visual clusters CSV.
+  deleted. They were briefly grouped into `<date> - <label> (N files)` subfolders,
+  then **dissolved back on Dec 28** at the owner's request: 1,597 files moved back
+  into their parent/main folders and the 359 (275 non-empty + empty) group folders
+  trashed/quarantined, so similar files now sit alongside everything else again.
+  (3 extensionless name clashes got a ` (1)` suffix.)
 - **Pass 2 (borderline identical):** member-to-member pairs with a relaxed pixel gate
   (MAD ≤6 when ≤1% of pixels differ, plus same-name-core matching) caught re-saved/
   re-uploaded copies pass 1 spared — 904 more extras trashed/quarantined. `Games/Osu/`
@@ -247,22 +257,24 @@ kept in the Share root itself as `Share/USER_GUIDE.md` (refreshed after each pha
   `Moral Manual/`, `Old/`, `Edit/`, `Apk/`, `Schedule/`, loose `School/` docs, and
   `Gym Progress/` were moved into `<folder>/<year>/` (filename date first; Drive
   createdTime is Dec 2026 for most batch-uploaded files, so it is only a fallback).
-  So each folder's base now shows only year subfolders, subject subfolders, and
-  group folders. **Intentionally still loose:** `Share/` root (this guide +
-  `drive_organize` reports), `Anime/Anime SS/` (curated screenshots kept as a
-  subject folder), institution folders under `School/`, `Games/Osu/` skin folders,
-  and `Codes/`. Manual moves after Dec 26 can add loose files again; the table
-  above always reflects the latest audit. Group folders and subject folders
-  (Anime SS, Osu, institutions) were not split.
-- **Empty folders:** on Dec 26, 92 empty folders (no file descendants — mostly shells
-  left behind after moves/folds, e.g. old `Edit Files` / `BES Projects` / `Funny`
-  source folders and BulSU course shells) were removed: 61 trashed, 31 other-owned
-  ones moved into `_Duplicates_ToReview/` (Editor can't trash others' files) to be
-  deleted with it from the main account. Kept on purpose: `Codes/` internals
-  (mostly `.git/objects` directory structure) and quarantine subfolder shells.
+  **Intentionally still loose:** `Share/` root (this guide + reports),
+  `Anime/Anime SS/` (curated screenshots subject folder), institution folders under
+  `School/`, `Games/Osu/` skin folders, and `Codes/`. Manual moves/deletions after
+  Dec 26 (e.g. the Dec 27 Drive Review reassignment that created `Old But Bold/`,
+  `Youtube SS/`, `Text/`, `Laco Moments/` etc.) can add loose files again; the table
+  above always reflects the latest audit.
+- **Drive Review (Dec 27):** the new Drive Review tab assigns downloaded files to Share
+  folders per file; matched files move on Drive by ID, unmatched upload. Its first
+  execute was interrupted mid-run (killed with the GUI), then files the owner had
+  already deleted from Drive 404'd on move — those 318 were recovered by uploading
+  the local inbox copies to their assigned folders (verified by audit). Execute now
+  runs detached and verifies completion from the undo log.
+- **Empty folders:** on Dec 26, 92 empty folders (mostly shells left behind after
+  moves/folds) were removed: 61 trashed, 31 other-owned ones quarantined. Kept on
+  purpose: `Codes/` internals (`.git/objects` structure) and quarantine shells.
 - **Videos** were matched on poster frames + duration only (no frame sampling).
 - Still manual: delete both `_Duplicates_ToReview/` folders from the owner (main) account when ready,
-  and sort the remaining files in `Unsorted/Ringo/_Review/` in Ringo Sorter.
+  and sort remaining files in `Unsorted/Ringo/_Review/` in Ringo Sorter.
 
 ## Upload options & limits (`routing.yaml`)
 
