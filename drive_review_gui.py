@@ -9,6 +9,11 @@ Workflow:
      (flat, with a file-ID manifest).
   2. Scan Inbox matches each local file back to its Drive original
      (manifest ID, else md5+size, else unique name+size).
+    IMPORTANT: deleting/moving the Drive original yourself after
+    downloading breaks the match on the next scan — the file then
+    shows as NEW and will be UPLOADED to its destination (which is
+    what you want in that case, just slower). Leave originals alone
+    until Execute, and matched files move by ID with no re-upload.
   3. Per file: pick a destination Share folder (suggested from the
      filename/current location; existing Share tree + customs), or
      mark Trash / Keep. Decisions auto-save in the inbox.
@@ -252,6 +257,52 @@ def load_inventory_rows(path: Path | None) -> list[dict]:
         return []
     with open(path, newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
+
+
+def _dest_folder_id(dm_dir, account: str, dest: str, timeout=60) -> str:
+    """Resolve a destination folder's Drive ID via a one-shot subprocess
+    against Drive Manager (keeps this GUI dependency-light). Returns ''
+    on any failure — callers treat '' as 'not found yet'."""
+    try:
+        code = (
+            "import sys\n"
+            "from src.auth import FULL_SCOPE, get_service_for_account\n"
+            "from src.ringo_bridge import _find_path_ids_anywhere\n"
+            f"svc = get_service_for_account({account!r}, scopes=[FULL_SCOPE],"
+            " accounts_path='accounts.yaml', config_path='config.yaml')\n"
+            f"ids = _find_path_ids_anywhere(svc, {dest!r})\n"
+            "print(ids[-1] if ids else '')\n"
+        )
+        r = subprocess.run([drive_manager_python(dm_dir), "-c", code],
+                           cwd=str(dm_dir), capture_output=True, text=True,
+                           timeout=timeout)
+        return (r.stdout or "").strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else ""
+    except Exception:
+        return ""
+
+
+def _upload_single(dm_dir, account: str, local_path: str, dest: str,
+                   name: str, timeout=300) -> bool:
+    """Upload one local file to dest via drive_download's manifest mode.
+    Used for files whose Drive original was deleted by the user."""
+    import tempfile
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            man = Path(td) / "one.csv"
+            with open(man, "w", newline="", encoding="utf-8") as fh:
+                w = csv.DictWriter(fh, fieldnames=["local_path",
+                                                   "destination_folder", "name"])
+                w.writeheader()
+                w.writerow({"local_path": str(local_path),
+                            "destination_folder": dest, "name": name})
+            r = subprocess.run(
+                [drive_manager_python(dm_dir), "-m", "src.drive_download",
+                 "upload-files", "--manifest", str(man),
+                 "--account", account, "--workers", "1"],
+                cwd=str(dm_dir), capture_output=True, text=True, timeout=timeout)
+            return r.returncode == 0
+    except Exception:
+        return False
 
 
 def match_items(items: list[dict], rows: list[dict],
@@ -1018,9 +1069,10 @@ class DriveReviewApp:
         if item.get("drive_path"):
             self.match_var.set(
                 f"Drive: {Path(item['drive_path']).name}  "
-                f"(matched by {item['match_kind']})")
+                f"(matched by {item['match_kind']} — will MOVE on Drive)")
         else:
-            self.match_var.set("NEW — no Drive original matched (will upload)")
+            self.match_var.set(
+                "NEW — no Drive original matched (will UPLOAD as a new file)")
         dec = self.decisions.get(item["rel"]) or {}
         if dec.get("destination"):
             self._sync_picker_for_current(dec["destination"])
@@ -1158,31 +1210,87 @@ class DriveReviewApp:
         py = drive_manager_python(dm_dir)
         self.status_var.set("Executing on Drive… (watch the log)")
 
+        def _drain(proc):
+            for line in proc.stdout:
+                self._queue.put(("log", line.rstrip()))
+
         def worker():
+            # start_new_session detaches the child from this terminal/
+            # process group: closing/minimizing the GUI (or its parent
+            # shell exiting) must not SIGHUP-kill a half-finished run.
+            # Completion is verified from the executor's JSONL undo log
+            # written into Drive Manager logs/ (drive_simplify_*.jsonl
+            # newer than just now) — a killed run writes no complete
+            # log, so missing rows are reported, never silent.
             rc_all = 0
+            expected = summary["move"] + summary["trash"]
+            done_count = 0
+            fail_msgs: list[str] = []
             try:
-                if summary["move"] or summary["trash"]:
+                if expected:
+                    import time as _time
+                    started = _time.time()
                     proc = subprocess.Popen(
                         [py, "-m", "src.shared_analysis", "execute",
                          "--plan", str(plan_path), "--inventory", str(inv),
                          "--execute", "--confirm", "--workers", "4"],
                         cwd=str(dm_dir), stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT, text=True, bufsize=1)
+                        stderr=subprocess.STDOUT, text=True, bufsize=1,
+                        start_new_session=True)
                     for line in proc.stdout:
-                        self._queue.put(("log", line.rstrip()))
+                        line = line.rstrip()
+                        self._queue.put(("log", line))
+                        if line.startswith("progress "):
+                            try:
+                                done_count = int(line.split()[1].split("/")[0])
+                            except Exception:
+                                pass
+                        elif "FAILED" in line or "resolution failed" in line:
+                            fail_msgs.append(line)
                     rc_all = proc.wait()
+                    # Verify from the JSONL undo log (authoritative):
+                    # newest drive_simplify_*.jsonl modified after start.
+                    import glob as _glob
+                    logs = sorted(
+                        _glob.glob(str(dm_dir / "logs" / "drive_simplify_*.jsonl")),
+                        key=lambda p: Path(p).stat().st_mtime, reverse=True)
+                    verified = 0
+                    for lp in logs[:1]:
+                        if Path(lp).stat().st_mtime >= started - 60:
+                            try:
+                                verified = sum(
+                                    1 for ln in open(lp, encoding="utf-8")
+                                    if ln.strip())
+                            except OSError:
+                                verified = 0
+                    self._queue.put((
+                        "log",
+                        f"[verify] executor log entries={verified} "
+                        f"expected={expected} progress={done_count} "
+                        f"exit={rc_all}"))
+                    if verified < expected:
+                        self._queue.put((
+                            "log",
+                            f"[INCOMPLETE] only {verified}/{expected} "
+                            "actions are in the undo log — the rest did "
+                            "not finish. Re-run Execute (or run the same "
+                            "plan CLI) to finish the remainder."))
+                        rc_all = rc_all or 3
                 if summary["upload"] and rc_all == 0:
                     proc = subprocess.Popen(
                         [py, "-m", "src.drive_download", "upload-files",
                          "--manifest", str(uploads_path), "--workers", "2"],
                         cwd=str(dm_dir), stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT, text=True, bufsize=1)
-                    for line in proc.stdout:
-                        self._queue.put(("log", line.rstrip()))
+                        stderr=subprocess.STDOUT, text=True, bufsize=1,
+                        start_new_session=True)
+                    _drain(proc)
                     rc_all = proc.wait()
             except Exception as exc:  # noqa: BLE001
                 rc_all = -1
                 self._queue.put(("error", f"execute failed: {exc}"))
+            if fail_msgs:
+                self._queue.put(("log", f"[failures: {len(fail_msgs)}] "
+                                        + " | ".join(fail_msgs[:3])))
             self._queue.put(("proc_done", ("execute", rc_all)))
 
         threading.Thread(target=worker, daemon=True).start()
